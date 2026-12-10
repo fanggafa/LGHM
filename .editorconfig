@@ -1,0 +1,22 @@
+# Formatting is enforced in CI (the required "lint" check), so the rules have
+# to be explicit rather than inferred from whatever the local editor does.
+root = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{csproj,manifest,ps1}]
+indent_style = space
+indent_size = 2
+end_of_line = crlf
+
+[*.{md,yml,yaml,json,sh}]
+indent_style = space
+indent_size = 2
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = false
