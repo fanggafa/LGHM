@@ -30,6 +30,9 @@
 - `--selftest` 的驱动状态不再把「没有尝试安装」写成 `AlreadyInstalled`，区分出 `NotAttempted`，
   报告里 `driver : Missing (NotAttempted)` 与实际状态一致；`sensors_ok` 的说明文字改为独立的
   `sensors_note` 一行，避免出现「`True` 但括号里写着驱动缺失」的自相矛盾
+- 安装包已落地、但内核服务要等重启才注册时，不再判为安装失败，而是报 `RebootRequired`
+  （面板显示「重启后生效」）。判断依据是 `Uninstall\PawnIO` 条目是否存在——传感器库的
+  `IsInstalled` 在类型初始化时就缓存结果，安装前查询过一次在整个进程里都是旧值
 
 ### 持续集成
 
