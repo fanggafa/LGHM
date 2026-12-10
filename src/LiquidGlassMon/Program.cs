@@ -35,8 +35,11 @@ internal static class Program
             {
                 File.WriteAllText(report,
                     $"result   : {result}\ndetail   : {detail}\n" +
-                    $"present  : {PawnIoInstaller.IsPresent()}\n" +
-                    $"arp      : {PawnIoInstaller.IsPackageInstalled()}\n" +
+                    // Registry, authoritative: did the package register itself.
+                    $"package  : {PawnIoInstaller.IsPackageInstalled()}\n" +
+                    // The library's view, which is memoised - false here is
+                    // expected inside the process that just installed it.
+                    $"lhm_sees : {PawnIoInstaller.IsPresent()}\n" +
                     $"bundled  : {PawnIoInstaller.IsBundled}\n");
             }
             catch { }

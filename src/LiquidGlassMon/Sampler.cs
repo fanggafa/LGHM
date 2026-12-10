@@ -127,9 +127,13 @@ internal sealed class Sampler : IDisposable
     {
         try
         {
-            if (PawnIoInstaller.IsPresent() || !PawnIoInstaller.IsBundled)
+            // Deliberately the registry check rather than the sensor library's
+            // flag: that flag is memoised on first use, so touching it here would
+            // make the run that installed the driver report it missing until the
+            // next launch.
+            if (PawnIoInstaller.IsPackageInstalled() || !PawnIoInstaller.IsBundled)
             {
-                DriverResult = PawnIoInstaller.IsPresent()
+                DriverResult = PawnIoInstaller.IsPackageInstalled()
                     ? DriverInstallResult.AlreadyInstalled
                     : DriverInstallResult.NotBundled;
                 return;
