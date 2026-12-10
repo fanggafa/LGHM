@@ -97,6 +97,28 @@ internal abstract class SheetView
         return y + S(42);
     }
 
+    /// <summary>Small pill button. <paramref name="quiet"/> renders it as an outline instead of a fill.</summary>
+    protected void Pill(Graphics g, RectangleF r, string text, Color accent, bool hover, bool quiet = false)
+    {
+        using (var p = Glass.RoundRect(r, r.Height / 2))
+        using (var b = new SolidBrush(quiet
+                   ? Color.FromArgb(hover ? 34 : 16, 255, 255, 255)
+                   : Theme.WithAlpha(accent, hover ? 215 : 150)))
+            g.FillPath(b, p);
+
+        if (quiet)
+        {
+            using var p = Glass.RoundRect(r, r.Height / 2);
+            using var pen = new Pen(Color.FromArgb(hover ? 70 : 44, 255, 255, 255), 1);
+            g.DrawPath(pen, p);
+        }
+
+        var f = Theme.Font(S(10.5f));
+        float tw = Glass.Width(g, text, f);
+        Glass.Text(g, text, f, quiet ? Theme.TextSecondary : Theme.TextPrimary,
+            r.X + (r.Width - tw) / 2, r.Y + S(4));
+    }
+
     protected void Chip(Graphics g, ref float x, float y, string text, float maxRight)
     {
         var f = Theme.Font(S(10));
@@ -325,8 +347,8 @@ internal sealed class ProcessSheet : SheetView
             var cancelRect = new RectangleF(x + w - bw, y, bw, bh);
             Hits["kill:ok"] = okRect;
             Hits["kill:cancel"] = cancelRect;
-            PaintTinyButton(g, okRect, "结束", Theme.AccentRed, Hover == "kill:ok");
-            PaintTinyButton(g, cancelRect, "取消", Theme.TextMuted, Hover == "kill:cancel");
+            Pill(g, okRect, "结束", Theme.AccentRed, Hover == "kill:ok");
+            Pill(g, cancelRect, "取消", Theme.TextMuted, Hover == "kill:cancel", quiet: true);
             y += bh;
         }
         else
@@ -353,18 +375,7 @@ internal sealed class ProcessSheet : SheetView
             g.DrawLine(pen, x, y + S(13), x + tw, y + S(13));
         }
     }
-
-    private void PaintTinyButton(Graphics g, RectangleF r, string text, Color accent, bool hover)
-    {
-        using (var p = Glass.RoundRect(r, r.Height / 2))
-        using (var b = new SolidBrush(Theme.WithAlpha(accent, hover ? 210 : 130)))
-            g.FillPath(b, p);
-        var f = Theme.Font(S(10.5f));
-        float tw = Glass.Width(g, text, f);
-        Glass.Text(g, text, f, Theme.TextPrimary, r.X + (r.Width - tw) / 2, r.Y + S(4));
-    }
 }
-
 // ---------------------------------------------------------------- settings
 
 internal sealed class SettingsSheet : SheetView
@@ -373,6 +384,14 @@ internal sealed class SettingsSheet : SheetView
     public override int BodyWidth => 392;
 
     public Action? Changed { get; set; }
+
+    // Update state is copied in before every repaint: the sheet stays a dumb
+    // view, so --render can preview any state without touching the network.
+    public UpdateState UpdateState { get; set; }
+    public string UpdateLatest { get; set; } = "";
+    public string UpdateMessage { get; set; } = "";
+    public int UpdateProgress { get; set; }
+    public string CurrentVersion { get; set; } = "";
 
     protected override int PaintContent(Graphics g, RectangleF body)
     {
@@ -438,6 +457,26 @@ internal sealed class SettingsSheet : SheetView
         }
         y += S(34);
 
+        // software update: the app owns its own upgrades, so nobody has to read
+        // "quit the tray, replace the exe" in a README again.
+        Glass.Hairline(g, x, y - S(2), x + w);
+        y += S(11);
+
+        float ubw = S(58), ubh = S(24);
+        var update = new RectangleF(x + w - ubw, y - S(1), ubw, ubh);
+        Hits["update"] = update;
+
+        Glass.Text(g, "软件更新", Theme.Font(S(11.5f)), Theme.TextSecondary, x, y + S(3));
+
+        bool accent = UpdateState == UpdateState.Available;
+        Pill(g, update, UpdateAction(), accent ? Theme.AccentBlue : Theme.AccentCyan,
+            Hover == "update", quiet: !accent);
+
+        y += S(26);
+        var (status, statusColor) = UpdateStatus();
+        Glass.Text(g, Theme.Fit(g, status, Theme.Font(S(10)), w), Theme.Font(S(10)), statusColor, x, y);
+        y += S(18);
+
         // footer buttons
         y += S(6);
         Glass.Hairline(g, x, y, x + w);
@@ -468,6 +507,27 @@ internal sealed class SettingsSheet : SheetView
         y += S(30 + 18);
         return (int)(y - body.Y);
     }
+
+    // ------------------------------------------------------------- update row
+
+    private string UpdateAction() => UpdateState switch
+    {
+        UpdateState.Available => "更新",
+        UpdateState.Checking or UpdateState.Downloading or UpdateState.Applying => "…",
+        UpdateState.Failed => "重试",
+        _ => "检查",
+    };
+
+    private (string Text, Color Color) UpdateStatus() => UpdateState switch
+    {
+        UpdateState.Checking => ("正在检查新版本…", Theme.TextMuted),
+        UpdateState.UpToDate => ($"{CurrentVersion} 已是最新版本", Theme.TextMuted),
+        UpdateState.Available => ($"发现 {UpdateLatest}，点「更新」自动下载并重启", Theme.AccentGreen),
+        UpdateState.Downloading => ($"正在下载 {UpdateProgress}%…", Theme.AccentCyan),
+        UpdateState.Applying => (UpdateMessage.Length > 0 ? UpdateMessage : "正在替换文件…", Theme.AccentCyan),
+        UpdateState.Failed => (UpdateMessage.Length > 0 ? UpdateMessage : "检查失败", Theme.AccentOrange),
+        _ => (CurrentVersion.Length > 0 ? $"当前版本 {CurrentVersion}" : "尚未检查", Theme.TextMuted),
+    };
 
     private float Label(Graphics g, float x, float y, float w, string label, string value, float rightGap = 0)
     {

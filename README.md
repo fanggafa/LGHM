@@ -21,6 +21,7 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 
 - [快速开始](#快速开始)
 - [功能](#功能)
+- [更新](#更新)
 - [权限说明](#权限说明重要)
 - [配置](#配置)
 - [技术要点](#技术要点)
@@ -35,10 +36,13 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 
 ### 方式一：下载即用（推荐）
 
-从 [Releases](https://github.com/fanggafa/liquid-glass/releases/latest) 下载 **`LiquidGlassMon.exe`**（20.6 MB），双击运行。
+从 [Releases](https://github.com/fanggafa/liquid-glass/releases/latest) 下载 **`LiquidGlassMon.exe`**（约 22 MB），双击运行。
 
 **无需安装 .NET 运行时，无需任何额外组件。** 单文件自包含，首次启动弹一次 UAC 授权；
 传感器驱动（PawnIO）也在这个文件里，首次运行自动装好，不需要单独下载驱动。
+
+**之后的升级也不用再下载**：程序自己检查新版本，设置里点一下「更新」就完成替换并重启，
+见 [更新](#更新)。
 
 ### 方式二：从源码构建
 
@@ -110,11 +114,39 @@ dotnet publish -c Release -r win-x64 -o ..\..\dist
 | 操作 | 效果 |
 | --- | --- |
 | 左键单击 | 显示 / 隐藏面板 |
-| 右键 | 菜单：显示面板、硬件信息、进程管理、设置、开机自启、置顶显示、退出 |
+| 右键 | 菜单：显示面板、硬件信息、进程管理、设置、开机自启、置顶显示、检查更新、退出 |
 
 托盘图标本身是一个圆环进度指示，可在设置里切换显示 CPU 负载 / CPU 温度 / GPU 负载。
 
 > Windows 11 默认把新图标折叠进「^」。把它拖到任务栏即可常驻。
+
+---
+
+## 更新
+
+**不用再退出程序、手动替换 exe。** 程序启动时向 GitHub 查询最新 Release，之后每 6 小时再查一次；
+发现新版本会在托盘弹一次提示，设置页的「软件更新」一行也会变成可点的「更新」。
+
+点「更新」后程序自己完成四步：
+
+1. 下载官方 Release 附件 `LiquidGlassMon.exe`
+2. 用发布页公布的 SHA256 校验下载结果，不匹配就中止，绝不覆盖现有文件
+3. 把当前 exe 改名为 `LiquidGlassMon.exe.old`，新版本放到原位置 —— Windows 允许**重命名**
+   正在运行的程序，只是不允许删除或覆盖它，所以这一步不需要重启电脑
+4. 启动新版本并退出旧进程；新进程会等旧 PID 消失后才接管，不会撞上单实例锁
+
+失败时不留半成品：目录不可写、文件被占用都会把旧版本原样放回，并在设置里写明原因。
+
+命令行等价入口（便于批量部署或排错）：
+
+```powershell
+LiquidGlassMon.exe --check-update report.txt   # 退出码 0 已是最新 / 10 有新版本 / 1 检查失败
+LiquidGlassMon.exe --update-now   report.txt   # 退出码 0 已更新并启动 / 1 未更新
+```
+
+两个前提：exe 所在目录可写（普通目录即可，程序本身以管理员运行），以及能访问 `api.github.com`。
+检查走 GitHub 公开 API，匿名限每 IP 每小时 60 次，本程序 6 小时一次，离上限很远。
+残留的 `LiquidGlassMon.exe.old` 会在下一次启动时自动清理。
 
 ---
 
@@ -164,6 +196,7 @@ UAC 只弹一次，之后温度、功耗、风扇全部可用：
 | 采样间隔 | 0.5 – 5.0 秒 | 采样周期，间隔越大空闲 CPU 越低 |
 | 开机自动启动 | 开 / 关 | 写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | 托盘显示 | CPU 负载 / CPU 温度 / GPU 负载 | 托盘圆环显示哪个指标 |
+| 软件更新 | 检查 / 更新 | 当前版本、「检查更新」与一键升级，见 [更新](#更新) |
 
 配置保存在 `%APPDATA%\LiquidGlassMon\settings.json`，可手动编辑，删除即恢复默认。
 
@@ -237,8 +270,9 @@ dotnet publish src\LiquidGlassMon -c Release -r win-x64 -o dist
 ├── src/LiquidGlassMon/
 │   ├── LiquidGlassMon.csproj     net8.0-windows，单文件裁剪发布参数
 │   ├── app.manifest              requireAdministrator / per-monitor v2 DPI
-│   ├── Program.cs                单实例锁、消息循环、--selftest / --render / --install-driver
+│   ├── Program.cs                单实例、消息循环、--selftest / --render / --install-driver / --update-now
 │   ├── PawnIoInstaller.cs        内嵌的 PawnIO 安装包解包与静默安装
+│   ├── Updater.cs                GitHub 版本检查、下载校验、就地替换与重启交接
 │   ├── App.cs                    托盘宿主、面板与弹层编排、采样调度
 │   ├── Native.cs                 全部 P/Invoke 与结构体
 │   ├── GlassWindow.cs            逐像素 alpha 分层窗口 + 脏区上传

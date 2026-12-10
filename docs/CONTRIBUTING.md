@@ -86,6 +86,28 @@ PawnIO 驱动不在阻止列表里，但机器上如果没装（`pawnio : False`
 `src\LiquidGlassMon\Resources\`（已 gitignore）。离线开发时把安装包拷到该目录即可复现；
 `-SkipDriver` 可以出不含安装包的包，但此时程序只会提示「驱动未安装」。
 
+**自动更新相关的改动**：`Updater` 的完整链路（下载 → 校验 → 就地替换 → 重启交接）可以先在命令行里
+跑通，不必等一个真实版本发布：
+
+```powershell
+.\LiquidGlassMon.exe --check-update 报告.txt   # 0 已是最新 / 10 有新版本 / 1 失败
+.\LiquidGlassMon.exe --update-now    报告.txt  # 0 已更新并启动 / 1 未更新
+```
+
+要验证「有更新」这一支，把本地版本临时降下来即可：`dotnet publish -p:Version=0.3.0 ...`。
+注意 `--update-now` 会真的替换掉它自己那份 exe（并留下 `.old`），所以请先拷一份到临时目录再试。
+设置页的各种状态可以用渲染开关预览，不需要造假数据：
+
+```powershell
+$env:LGM_UPDATE_STATE = "available"; $env:LGM_UPDATE_LATEST = "v0.4.1"
+.\LiquidGlassMon.exe --render settings.png settings
+$env:LGM_UPDATE_STATE = "downloading"; $env:LGM_UPDATE_PROGRESS = "62"
+.\LiquidGlassMon.exe --render settings.png settings
+```
+
+替换之所以能在程序运行时完成，是因为 Windows 允许重命名正在运行的 exe（`FILE_SHARE_DELETE`），
+只禁止删除或覆盖它。改动这段逻辑时别换成「先删后拷」，那样在运行中就一定会失败。
+
 ## 提交信息
 
 采用 [Conventional Commits](https://www.conventionalcommits.org/)：

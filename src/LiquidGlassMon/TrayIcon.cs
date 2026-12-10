@@ -59,6 +59,18 @@ internal sealed class TrayIcon : IDisposable
         Native.Shell_NotifyIconW(Native.NIM_MODIFY, ref data);
     }
 
+    /// <summary>Balloon tip, used for "a new version is out" and nothing chatty.</summary>
+    public void Notify(string title, string text)
+    {
+        if (!_added) return;
+        var data = Data();
+        data.uFlags = Native.NIF_INFO;
+        data.szInfo = text.Length > 240 ? text[..240] : text;
+        data.szInfoTitle = title.Length > 60 ? title[..60] : title;
+        data.dwInfoFlags = Native.NIIF_INFO;
+        Native.Shell_NotifyIconW(Native.NIM_MODIFY, ref data);
+    }
+
     public void RefreshIcon()
     {
         if (!_added) return;

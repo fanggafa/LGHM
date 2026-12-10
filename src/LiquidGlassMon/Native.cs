@@ -49,6 +49,7 @@ internal static class Native
     public const uint NIF_ICON = 0x02;
     public const uint NIF_TIP = 0x04;
     public const uint NIF_INFO = 0x10;
+    public const uint NIIF_INFO = 0x01;
 
     public const uint MF_STRING = 0x0000;
     public const uint MF_SEPARATOR = 0x0800;
