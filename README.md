@@ -35,17 +35,33 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 
 ## 快速开始
 
-### 方式一：下载即用（推荐）
+### 方式一：安装包（推荐）
 
-从 [Releases](https://github.com/fanggafa/liquid-glass/releases/latest) 下载 **`LiquidGlassMon.exe`**（约 22 MB），双击运行。
+从 [Releases](https://github.com/fanggafa/liquid-glass/releases/latest) 下载 **`LiquidGlassMon-Setup.exe`**（约 11 MB），
+双击运行，走标准安装向导：
+
+1. 许可协议（MIT）
+2. **选择安装目录** —— 默认 `C:\Program Files\Liquid Glass Hardware Monitoring`，可以改成任意位置
+3. 是否创建桌面快捷方式（开始菜单快捷方式总会创建）
+4. 装完可直接勾选「立即运行」
+
+装完后「设置 → 应用」里会出现卸载项，卸载时会问是否一并删除本地设置。
+**不含广告、捆绑、开机自启**：开机自启在程序的设置页里手动开。
+
+### 方式二：便携版
+
+下载 **`LiquidGlassMon.exe`**（约 22 MB），放到任意目录双击运行。
+不写注册表、不建快捷方式、不留卸载残留，删掉文件即卸载。适合放 U 盘或绿色部署。
+
+两种方式拿到的是**同一个可执行文件**，安装包只是多了一层外壳（快捷方式 + 卸载项 + 目录选择）。
 
 **无需安装 .NET 运行时，无需任何额外组件。** 单文件自包含，首次启动弹一次 UAC 授权；
 传感器驱动（PawnIO）也在这个文件里，首次运行自动装好，不需要单独下载驱动。
 
 **之后的升级也不用再下载**：程序自己检查新版本，设置里点一下「更新」就完成替换并重启，
-见 [更新](#更新)。
+见 [更新](#更新)。装到 `Program Files` 也一样能升——程序本身就以管理员权限运行。
 
-### 方式二：从源码构建
+### 方式三：从源码构建
 
 **环境要求**：Windows 10/11 x64 + [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
@@ -62,6 +78,7 @@ dotnet publish -c Release -r win-x64 -o ..\..\dist
 
 ```powershell
 .\build.ps1                      # 产物：dist\LiquidGlassMon.exe + dist\SHA256SUMS.txt
+.\build.ps1 -Installer           # 额外压出 dist\LiquidGlassMon-Setup.exe（需 Inno Setup 6）
 .\build.ps1 -SelfTest            # 出包后立刻跑一次 --selftest（需管理员权限）
 .\build.ps1 -Output release      # 刷新仓库里随包分发的那个产物
 ```
@@ -69,6 +86,10 @@ dotnet publish -c Release -r win-x64 -o ..\..\dist
 脚本做了什么：需要时下载官方 PawnIO 安装包并校验 SHA256 → `dotnet clean`（清单嵌在 apphost
 里，不清缓存会沿用旧提权级别）→ `dotnet publish` 单文件 → 体积上限 24 MB（超了说明裁剪失效）→
 确认发布目录没有散落的依赖文件 → grep 二进制确认 `requireAdministrator` 真的在里面 → 写 SHA256。
+
+安装包由 `installer\LiquidGlassMon.iss` 描述，加 `-Installer` 时调用 Inno Setup 的 `ISCC.exe`
+编译（版本号、产物路径、图标全部由脚本传入，不手写第二份规则）。没装 Inno Setup 时这一步自动跳过，
+不影响便携版出包；装它用 `winget install JRSoftware.InnoSetup`。
 
 `PawnIO_setup.exe` 不进仓库（3 MB 的第三方签名安装包没有理由躺在源码树里），由脚本按需下载，
 哈希写死在脚本里；离线构建时拷一份到 `src\LiquidGlassMon\Resources\`，或加 `-SkipDriver` 出包
@@ -267,12 +288,15 @@ dotnet publish src\LiquidGlassMon -c Release -r win-x64 -o dist
 ## 项目结构
 
 ```
-├── build.ps1                     一键构建（取驱动 → Clean → publish → 清单与体积校验 → SHA256）
+├── build.ps1                     一键构建（取驱动 → Clean → publish → 清单与体积校验 → SHA256 → 可选安装包）
 ├── THIRD-PARTY-NOTICES.md        内嵌第三方组件的许可证与义务
+├── installer/
+│   ├── LiquidGlassMon.iss        Inno Setup 安装脚本（目录页、快捷方式、卸载项）
+│   └── ChineseSimplified.isl     安装向导的简体中文文案（Inno Setup 官方语言文件）
 ├── src/LiquidGlassMon/
 │   ├── LiquidGlassMon.csproj     net8.0-windows，单文件裁剪发布参数
 │   ├── app.manifest              requireAdministrator / per-monitor v2 DPI
-│   ├── Program.cs                单实例、消息循环、--selftest / --render / --install-driver / --update-now
+│   ├── Program.cs                单实例、消息循环、--selftest / --render / --make-icon / --install-driver / --update-now
 │   ├── PawnIoInstaller.cs        内嵌的 PawnIO 安装包解包与静默安装
 │   ├── Updater.cs                GitHub 版本检查、下载校验、就地替换与重启交接
 │   ├── App.cs                    托盘宿主、面板与弹层编排、采样调度
@@ -280,7 +304,7 @@ dotnet publish src\LiquidGlassMon -c Release -r win-x64 -o dist
 │   ├── GlassWindow.cs            逐像素 alpha 分层窗口 + 脏区上传
 │   ├── Glass.cs                  玻璃材质、卡片、圆环、迷你折线等绘制基元
 │   ├── Theme.cs                  配色、字号、间距、单位换算
-│   ├── Brand.cs                  LGHM 玻璃徽标与字标（矢量绘制）
+│   ├── Brand.cs                  LGHM 徽标、字标与应用图标（矢量绘制，图标由 --make-icon 导出）
 │   ├── PanelView.cs              主面板布局、命中测试、提示文案
 │   ├── Sheets.cs                 硬件详情 / 进程管理 / 设置三个弹层
 │   ├── Sampler.cs                采样线程：CPU、内存、磁盘、网络、Ping、进程

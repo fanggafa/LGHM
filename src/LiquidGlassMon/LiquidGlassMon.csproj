@@ -12,6 +12,10 @@
     <AssemblyName>LiquidGlassMon</AssemblyName>
     <RootNamespace>LiquidGlassMon</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The icon is generated from Brand.Mark() by the make-icon command, so
+         Explorer, the shortcut and the installer all show the same drawing as
+         the panel header instead of a hand-exported bitmap that drifts. -->
+    <ApplicationIcon>Resources\lghm.ico</ApplicationIcon>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
 
     <!-- Single self-contained file: no .NET runtime to install, no loose DLLs. -->
@@ -32,7 +36,7 @@
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
 
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
     <Product>Liquid Glass Hardware Monitoring</Product>
 
     <!-- CA1416: the TFM is windows-only, the analyzer still flags the P/Invoke

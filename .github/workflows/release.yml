@@ -56,11 +56,26 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      # The packaging rules (clean, publish, size budget, manifest, checksum)
-      # live in build.ps1 so this release cannot differ from a local build.
-      - name: Build single-file executable
+      # The packaging rules (clean, publish, size budget, manifest, checksum,
+      # setup) live in build.ps1 so this release cannot differ from a local build.
+      - name: Ensure Inno Setup 6
         shell: pwsh
-        run: ./build.ps1 -Output dist
+        run: |
+          $known = @(
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe",
+            (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe")
+          )
+          if ($known | Where-Object { Test-Path $_ }) {
+            Write-Output "iscc already present"
+            exit 0
+          }
+          choco install innosetup --no-progress -y
+          if ($LASTEXITCODE -ne 0) { throw "choco install innosetup failed" }
+
+      - name: Build single-file executable and setup
+        shell: pwsh
+        run: ./build.ps1 -Output dist -Installer
 
       - name: Upload build artefact
         uses: actions/upload-artifact@v4
@@ -68,6 +83,7 @@ jobs:
           name: LiquidGlassMon-${{ needs.version.outputs.version }}
           path: |
             dist/LiquidGlassMon.exe
+            dist/LiquidGlassMon-Setup.exe
             dist/SHA256SUMS.txt
           retention-days: 14
 
@@ -75,11 +91,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.version.outputs.version }}
-          name: 液态玻璃硬件监控 v${{ needs.version.outputs.version }}
+          name: Liquid Glass Hardware Monitoring v${{ needs.version.outputs.version }}
           body_path: docs/RELEASE_NOTES.md
           draft: false
           prerelease: false
           files: |
+            dist/LiquidGlassMon-Setup.exe
             dist/LiquidGlassMon.exe
             dist/SHA256SUMS.txt
           generate_release_notes: false

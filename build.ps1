@@ -16,6 +16,7 @@
 #   .\build.ps1                     # -> dist\LiquidGlassMon.exe + SHA256SUMS.txt
 #   .\build.ps1 -SelfTest           # 出包后立刻跑一次 --selftest（需管理员）
 #   .\build.ps1 -Output release     # 刷新仓库里随包分发的那个产物
+#   .\build.ps1 -Installer          # 另外用 Inno Setup 压出 dist\LiquidGlassMon-Setup.exe
 param(
     [string]$Configuration = "Release",
     [string]$Output = (Join-Path $PSScriptRoot "dist"),
@@ -23,6 +24,11 @@ param(
     # 24 MB rather than 22: the embedded PawnIO installer is 3.4 MB of the budget,
     # so keeping the old number would leave barely a megabyte for real code.
     [int]$MaxMegabytes = 24,
+    # The setup compresses the same single file with lzma2; a jump here means the
+    # compression settings or the payload changed.
+    [int]$MaxSetupMegabytes = 16,
+    [string]$Iscc = "",
+    [switch]$Installer,
     [switch]$SelfTest,
     [switch]$SkipDriver
 )
@@ -44,6 +50,27 @@ if (-not $Dotnet -or -not (Test-Path $Dotnet)) {
 $sdks = & $Dotnet --list-sdks
 if (-not $sdks) {
     throw "$Dotnet has no SDK installed. Install the .NET 8 SDK, or pass -Dotnet <path to a SDK host>."
+}
+
+# Inno Setup ships per-user (winget) or machine-wide (choco / the vendor's own
+# installer); check both and fall back to PATH so CI needs no extra hint.
+function Resolve-Iscc {
+    param([string]$Explicit)
+    if ($Explicit) {
+        if (Test-Path $Explicit) { return (Resolve-Path $Explicit).Path }
+        throw "-Iscc points at a path that does not exist: $Explicit"
+    }
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe"),
+        "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+        "C:\Program Files\Inno Setup 6\ISCC.exe"
+    )
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path $candidate)) { return $candidate }
+    }
+    $onPath = Get-Command iscc -ErrorAction SilentlyContinue
+    if ($onPath) { return $onPath.Source }
+    return $null
 }
 
 $project = Join-Path $PSScriptRoot "src\LiquidGlassMon\LiquidGlassMon.csproj"
@@ -132,8 +159,10 @@ if ($sizeMb -gt $MaxMegabytes) {
     throw ("single file grew to {0:N2} MB, over the {1} MB budget - trimming probably regressed" -f $sizeMb, $MaxMegabytes)
 }
 
-# A single-file publish must not scatter dependencies next to the exe.
-$extra = Get-ChildItem $Output -File | Where-Object { $_.Name -ne "LiquidGlassMon.exe" -and $_.Name -ne "SHA256SUMS.txt" }
+# A single-file publish must not scatter dependencies next to the exe. The two
+# other names are this script's own output from a previous run, not the SDK's.
+$allowed = @("LiquidGlassMon.exe", "SHA256SUMS.txt", "LiquidGlassMon-Setup.exe")
+$extra = Get-ChildItem $Output -File | Where-Object { $_.Name -notin $allowed }
 if ($extra) { throw "publish emitted loose files: $($extra.Name -join ', ')" }
 
 $latin1 = [System.Text.Encoding]::GetEncoding(28591)
@@ -143,15 +172,53 @@ if ($raw -notmatch 'requireAdministrator') {
 }
 
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+
+# ---------------------------------------------------------------- installer
+# Optional second artefact: the same single file, wrapped in an Inno Setup
+# wizard so users get a directory page, shortcuts and an uninstall entry. Off by
+# default - a plain build (and the CI "package" job) needs no Inno toolchain.
+$setup = Join-Path $Output "LiquidGlassMon-Setup.exe"
+$setupHash = ""
+$setupMb = 0.0
+
+if ($Installer) {
+    $isccPath = Resolve-Iscc -Explicit $Iscc
+    if (-not $isccPath) {
+        throw "Inno Setup 6 compiler (ISCC.exe) not found. Install it with 'winget install JRSoftware.InnoSetup', or pass -Iscc <path>."
+    }
+
+    $iss = Join-Path $PSScriptRoot "installer\LiquidGlassMon.iss"
+    $icon = Join-Path $PSScriptRoot "src\LiquidGlassMon\Resources\lghm.ico"
+    if (-not (Test-Path $iss)) { throw "installer script missing at $iss" }
+    if (-not (Test-Path $icon)) { throw "icon missing at $icon (generate it with --make-icon)" }
+
+    # One argv entry per define; ISCC strips the quoting the shell added, so a
+    # path with spaces arrives intact.
+    & $isccPath "/DAppVersion=$version" "/DSourceExe=$exe" "/DOutDir=$Output" "/DIconFile=$icon" "/Qp" $iss
+    if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+    if (-not (Test-Path $setup)) { throw "ISCC produced no setup at $setup" }
+
+    $setupMb = (Get-Item $setup).Length / 1MB
+    if ($setupMb -gt $MaxSetupMegabytes) {
+        throw ("setup grew to {0:N2} MB, over the {1} MB budget - check the lzma2 settings or the payload" -f $setupMb, $MaxSetupMegabytes)
+    }
+    $setupHash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+}
+
 # Hand-written rather than Out-File: that cmdlet always emits CRLF, and the stray
 # \r becomes part of the file name for sha256sum on macOS and Linux.
-[System.IO.File]::WriteAllText((Join-Path $Output "SHA256SUMS.txt"),
-    "$hash  LiquidGlassMon.exe`n", [System.Text.Encoding]::ASCII)
+# The portable executable stays the first line: the in-app updater matches the
+# entry that ends with "LiquidGlassMon.exe".
+$sums = "$hash  LiquidGlassMon.exe`n"
+if ($setupHash) { $sums += "$setupHash  LiquidGlassMon-Setup.exe`n" }
+[System.IO.File]::WriteAllText((Join-Path $Output "SHA256SUMS.txt"), $sums, [System.Text.Encoding]::ASCII)
 
 Write-Host ("version: {0}" -f $version)
 Write-Host ("exe:     {0} ({1:N2} MB)" -f $exe, $sizeMb)
+if ($setupHash) { Write-Host ("setup:   {0} ({1:N2} MB)" -f $setup, $setupMb) }
 Write-Host "manifest: requireAdministrator OK"
 Write-Host "sha256:  $hash"
+if ($setupHash) { Write-Host "sha256:  $setupHash (setup)" }
 
 if ($SelfTest) {
     $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
