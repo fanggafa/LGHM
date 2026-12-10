@@ -19,3 +19,27 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+================================================================================
+Third-party components bundled in the published executable
+
+The single-file release (release/LiquidGlassMon.exe) embeds the following
+components. They are redistributed unmodified and remain under their own
+licenses; the MIT grant above covers this project's source code only.
+
+  LibreHardwareMonitor / LibreHardwareMonitorLib 0.9.4
+    License: MPL-2.0
+    https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+
+  .NET 8 runtime and System.Drawing.Common
+    License: MIT
+    https://github.com/dotnet/runtime
+
+  HidSharp 2.1.0 (transitive dependency of LibreHardwareMonitor)
+    License: see the license file referenced by the NuGet package
+             http://www.zer7.com/files/oss/hidsharp/LICENSE.txt
+
+MPL-2.0 is a file-level copyleft license: it applies to the LibreHardwareMonitor
+files themselves, not to this project's source, which only references them as a
+library. Anyone redistributing a modified build of LibreHardwareMonitor must
+publish the source of those modifications.
