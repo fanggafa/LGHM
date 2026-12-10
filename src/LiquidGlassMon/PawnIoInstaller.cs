@@ -33,6 +33,9 @@ internal static class PawnIoInstaller
     private const string ResourceName = "PawnIO_setup.exe";
     private const int RebootRequiredCode = 3010;
 
+    /// <summary>How long to wait for the uninstall entry to appear after exit 0.</summary>
+    private const int PresenceTimeoutMs = 30_000;
+
     /// <summary>True when the installer actually made it into the build.</summary>
     public static bool IsBundled => Find() is not null;
 
@@ -125,10 +128,25 @@ internal static class PawnIoInstaller
             string stderr = Drain(stderrTask);
 
             int code = proc.ExitCode;
-            if (code == 0 && IsPresent())
+            if (code == 0)
             {
-                message = "驱动安装完成";
-                return DriverInstallResult.Installed;
+                // Exit code 0 does not guarantee the entry exists yet: the setup
+                // is a bootstrapper that can return while a helper still does the
+                // work. Give it a few seconds before calling the install a no-op
+                // - otherwise a slow machine gets told the install failed and the
+                // driver gets installed twice.
+                for (int waited = 0; waited < PresenceTimeoutMs; waited += 500)
+                {
+                    if (IsPresent())
+                    {
+                        message = "驱动安装完成";
+                        return DriverInstallResult.Installed;
+                    }
+                    Thread.Sleep(500);
+                }
+
+                message = "安装程序返回 0，但注册表里没有 PawnIO 条目";
+                return DriverInstallResult.Failed;
             }
             if (code == RebootRequiredCode)
             {

@@ -197,6 +197,34 @@ jobs:
           }
           Write-Output "installed: $why"
 
+      # Whatever the outcome above, say what the machine actually looks like
+      # afterwards. "Installer returned 0" and "driver is present" are different
+      # claims, and this is the only place that can tell them apart.
+      - name: Diagnose driver state
+        if: always()
+        shell: pwsh
+        run: |
+          $facts = @()
+          $facts += "arp=" + (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO")
+          $facts += "dir=" + (Test-Path "C:\Program Files\PawnIO")
+          $facts += "sys=" + (Test-Path "C:\Windows\System32\drivers\PawnIO.sys")
+          $svc = Get-Service -Name "Pawn*" -ErrorAction SilentlyContinue
+          $facts += "svc=" + $(if ($svc) { ($svc | ForEach-Object { "$($_.Name):$($_.Status)" }) -join "," } else { "none" })
+          $arp = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue |
+                   Where-Object { $_.DisplayName -like "*Pawn*" }
+          $names = @($arp | ForEach-Object { $_.DisplayName })
+          $facts += "arp_names=" + $(if ($names.Count) { $names -join "," } else { "none" })
+          $sys = @(Get-ChildItem "C:\Windows\System32\drivers" -Filter "PawnIO*" -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+          $facts += "sys_files=" + $(if ($sys.Count) { $sys -join "," } else { "none" })
+          $pf = @(Get-ChildItem "C:\Program Files\PawnIO" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+          $facts += "pf_files=" + $(if ($pf.Count) { $pf -join "," } else { "none" })
+
+          $line = $facts -join " "
+          Write-Output $line
+          Write-Output "::warning title=driver state::$line"
+          Write-Output "--- pnputil ---"
+          & pnputil /enum-drivers | Select-String -Pattern "PawnIO" -Context 0,4
+
       # Registry visibility, not driver activation: a 3010 install is only fully
       # live after a reboot, which a disposable runner never does. This step
       # confirms the app now sees the driver it just installed.
