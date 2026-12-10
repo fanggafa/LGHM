@@ -1,8 +1,12 @@
 name: CI
 
-# Runs on every pull request and on pushes to main. A PR cannot merge while
-# this fails, because the branch-protection rule requires the "build" and
-# "package" jobs.
+# Runs on every pull request and on pushes to main.
+#
+# Job names matter: the branch-protection rule on main requires the status
+# checks "lint", "sanity" and "test". Those contexts are what the rule was
+# created with, so a workflow that only reports "build" and "package" leaves
+# the PR stuck on "Expected - Waiting for status to be reported" and the merge
+# button stays disabled. Keep these three names, or rename the rule first.
 on:
   pull_request:
     branches: [main]
@@ -18,6 +22,115 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
 
 jobs:
+  # Formatting only. Whitespace is not a style opinion here: the renderer is
+  # hand-aligned GDI+ code where stray indentation hides real mistakes.
+  lint:
+    name: lint
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore
+        run: dotnet restore src/LiquidGlassMon/LiquidGlassMon.csproj
+
+      - name: Check formatting
+        run: dotnet format whitespace src/LiquidGlassMon/LiquidGlassMon.csproj --no-restore --verify-no-changes
+
+  # Cheap invariants that must never regress, checked without building:
+  # elevation in the manifest, a semver in the csproj, no driver binaries or
+  # build output committed, and no leftovers of the old repository name.
+  sanity:
+    name: sanity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Source invariants
+        shell: pwsh
+        run: |
+          $failed = @()
+
+          $manifest = Get-Content src/LiquidGlassMon/app.manifest -Raw
+          # CPU package temperature and SuperIO fans need MSR / SMBus access.
+          if ($manifest -notmatch 'level="requireAdministrator"') {
+            $failed += "app.manifest no longer requests requireAdministrator"
+          }
+
+          $csproj = Get-Content src/LiquidGlassMon/LiquidGlassMon.csproj -Raw
+          if ($csproj -notmatch '<Version>\d+\.\d+\.\d+</Version>') {
+            $failed += "csproj <Version> is missing or not three-part semver"
+          }
+
+          $tracked = git ls-files
+          # release/ is the one place a binary is meant to live: it mirrors the
+          # asset attached to the GitHub Release.
+          $bad = $tracked | Where-Object { $_ -match '\.(sys|dll|pdb)$' -or ($_ -match '\.exe$' -and $_ -notmatch '^release/') }
+          if ($bad) { $failed += "binary artefacts are committed: $($bad -join ', ')" }
+
+          $build = $tracked | Where-Object { $_ -match '(^|/)(bin|obj)/' }
+          if ($build) { $failed += "build output is committed: $($build -join ', ')" }
+
+          # The rename to liquid-glass must not leave old URLs behind. Workflow
+          # files are excluded because this check quotes the old name itself.
+          $text = $tracked | Where-Object { $_ -notmatch '^\.github/' -and $_ -match '\.(md|txt|cs|csproj|ps1|sh|yml|yaml)$' }
+          $stale = Select-String -Path $text -Pattern 'hwmon-glass' -SimpleMatch -ErrorAction SilentlyContinue
+          if ($stale) { $failed += "stale repository name in: $($stale.Path -join ', ')" }
+
+          if ($failed) { $failed | ForEach-Object { Write-Output "::error::$_" }; exit 1 }
+          Write-Output "sanity ok"
+
+  # Build the real output, then run it once headless. --selftest exercises the
+  # trimmed single file end to end (inventory, WMI, sensor layer) and exits, so
+  # a trimming regression that only shows up at runtime cannot slip through.
+  test:
+    name: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore
+        run: dotnet restore src/LiquidGlassMon/LiquidGlassMon.csproj
+
+      - name: Build
+        run: dotnet build src/LiquidGlassMon/LiquidGlassMon.csproj -c Release --no-restore
+
+      - name: Run the executable once
+        shell: pwsh
+        run: |
+          $exe = "src/LiquidGlassMon/bin/Release/net8.0-windows10.0.17763.0/win-x64/LiquidGlassMon.exe"
+          $out = Join-Path $PWD "selftest.txt"
+
+          # The manifest demands elevation, so a non-elevated runner would fail
+          # the launch before the app ever runs. Say so instead of reporting a
+          # mysterious exit code.
+          $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+          if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            throw "the runner is not elevated, but the executable requires administrator"
+          }
+
+          # A runner has no SuperIO chip and no PawnIO, so sensor reads are
+          # allowed to fail - the process must still start, report and exit.
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest", $out -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "selftest hung for 120s" }
+          if ($p.ExitCode -ne 0) { throw "selftest exited with $($p.ExitCode)" }
+          if (-not (Test-Path $out)) { throw "selftest produced no report" }
+
+          Get-Content $out
+          $text = Get-Content $out -Raw
+          foreach ($key in @("admin", "sensors_ok", "pawnio")) {
+            if ($text -notmatch "(?m)^$key\s+:") { throw "selftest report is missing '$key'" }
+          }
+
+  # Warnings from the sensor stack are suppressed in the csproj, so anything
+  # that still surfaces here is ours and should fail the build.
   build:
     name: build
     runs-on: windows-latest
@@ -31,8 +144,6 @@ jobs:
       - name: Restore
         run: dotnet restore src/LiquidGlassMon/LiquidGlassMon.csproj
 
-      # Warnings from the sensor stack are suppressed in the csproj, so anything
-      # that still surfaces here is ours and should fail the build.
       - name: Build
         run: dotnet build src/LiquidGlassMon/LiquidGlassMon.csproj -c Release --no-restore -warnaserror
 

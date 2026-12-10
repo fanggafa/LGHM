@@ -1,8 +1,8 @@
-// LibreHardwareMonitor, referenced as a library instead of being hosted inside
-// Python. Same sensor stack as before - temperatures from the SuperIO chip,
-// MSRs, GPU vendor interfaces - but no CLR-inside-CPython, no pythonnet
-// marshalling and no assembly-by-bytes preload list.
+// LibreHardwareMonitor, referenced as a library. Temperatures come from the
+// SuperIO chip, MSRs and the GPU vendor interfaces, reached through the PawnIO
+// kernel driver that 0.9.6 uses in place of the old WinRing0 one.
 using LibreHardwareMonitor.Hardware;
+using PawnIoLib = LibreHardwareMonitor.PawnIo.PawnIo;
 
 namespace LiquidGlassMon;
 
@@ -15,6 +15,13 @@ internal sealed class LhmReader : IDisposable
     public string? Failure { get; private set; }
 
     /// <summary>
+    /// Whether the PawnIO driver is present on the machine. The sensor layer
+    /// silently reports nothing when it is missing, so the app checks first and
+    /// can tell the user why temperatures are blank instead of showing "无传感器".
+    /// </summary>
+    public bool PawnIoInstalled { get; private set; }
+
+    /// <summary>
     /// Opening touches the kernel driver and takes ~3s on a cold start, so the
     /// app calls this on a worker thread and paints the panel with what WMI and
     /// the Windows counters already give it.
@@ -23,6 +30,12 @@ internal sealed class LhmReader : IDisposable
     {
         try
         {
+            try { PawnIoInstalled = PawnIoLib.IsInstalled; }
+            catch { PawnIoInstalled = false; }
+
+            if (!PawnIoInstalled)
+                Failure = "PawnIO 驱动未安装，温度与风扇不可用";
+
             _computer = new Computer
             {
                 IsCpuEnabled = true,
@@ -181,6 +194,10 @@ internal sealed class LhmReader : IDisposable
 
     public void Dispose()
     {
+        // Close() releases the PawnIO handle owned by the session, and the
+        // library unloads the driver once the last handle is gone. Leaving it
+        // open keeps a handle on the install directory and blocks moving or
+        // deleting the folder the exe lives in.
         try { _computer?.Close(); } catch { }
         _computer = null;
         Ready = false;

@@ -76,7 +76,7 @@ dotnet publish -c Release -r win-x64 -o ..\..\dist
 | 项目 | 数据来源 | 需要管理员 |
 | --- | --- | :---: |
 | CPU 占用 / 频率 | `GetSystemTimes` + `CallNtPowerInformation` | 否 |
-| CPU 温度 / 功耗 / 风扇 | LibreHardwareMonitor（MSR / SuperIO） | **是** |
+| CPU 温度 / 功耗 / 风扇 | LibreHardwareMonitor（PawnIO → MSR / SuperIO） | **是** |
 | GPU 占用 / 显存 / 温度 / 频率 / 功耗 / 风扇 | LibreHardwareMonitor（厂商驱动） | 部分 |
 | 内存占用 | `GlobalMemoryStatusEx` | 否 |
 | 磁盘空间 / 温度 | `DriveInfo` + LHM（NVMe SMART） | 否 |
@@ -124,7 +124,17 @@ UAC 只弹一次，之后温度、功耗、风扇全部可用：
 
 没提权时不会崩，面板会把温度行写成「需管理员权限」，而不是只给一个看不懂的 `--`。
 
-LibreHardwareMonitor 自带的内核驱动会在首次读取时按需装载，**不需要单独安装任何驱动**。
+### 关于 PawnIO 驱动
+
+读 MSR 与 SuperIO 需要一个内核驱动。本项目使用 **PawnIO**（签名驱动，`PawnIO.sys`），
+它不在微软的「易受攻击的驱动程序阻止列表」里，因此在开启内核隔离 / 内存完整性的机器上也能加载。
+
+- **首次使用需要安装 PawnIO**：从 [pawnio.eu](https://pawnio.eu/) 下载安装包，管理员运行一次即可，
+  之后所有读取都由这个驱动完成，不再需要额外操作
+- 早于 v0.2.0 的版本内置的是 **WinRing0x64.sys**。它已被微软列入阻止列表，系统会弹
+  「已阻止加载存在安全漏洞的驱动程序」，表现为系统日志 `R0… 服务启动失败：系统资源不足（1450）`，
+  面板上 CPU 温度 / 风扇 / 主板温度全部显示「无传感器」，而 GPU 温度照常
+- 可以用 `--selftest` 的 `pawnio : True/False` 一行确认驱动是否就位
 
 ---
 

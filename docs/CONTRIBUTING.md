@@ -12,7 +12,7 @@ main        受保护，只能通过 PR 合入
 `main` 受分支保护规则约束：
 
 - 必须通过 Pull Request 合入，不能直接 push
-- CI 的 `build`、`package` 两项检查必须全部通过
+- CI 的 `lint`、`sanity`、`test` 三项检查必须全部通过（分支保护规则按这三项配置）
 - 分支需与 main 保持同步
 
 ## 开发流程
@@ -37,7 +37,15 @@ git commit -m "feat: 简述改动"
 git push -u origin feat/my-feature
 ```
 
-然后在 GitHub 上开 Pull Request，等待 CI 通过。
+然后在 GitHub 上开 Pull Request，等待 CI 通过。CI 共五个任务：
+
+| 任务 | 内容 |
+| --- | --- |
+| `lint` | `dotnet format whitespace --verify-no-changes`，空白格式必须干净 |
+| `sanity` | 清单是否为 `requireAdministrator`、csproj 版本号是否三段式、仓库里有没有误提交的驱动/构建产物、有没有残留旧仓库名 |
+| `test` | Release 构建后真正运行一次 `--selftest`，确认裁剪后的单文件能启动 |
+| `build` | `-warnaserror` 构建，并校验 exe 内嵌的清单 |
+| `package` | 发布单文件，体积上限 22 MB，输出 SHA256 并上传产物 |
 
 ## 本地验证
 
@@ -57,8 +65,16 @@ git push -u origin feat/my-feature
 
 **提权相关改动的验证方式**：`requireAdministrator` 是嵌在 apphost 里的，
 改完 `app.manifest` 必须 `.\build.ps1`（内含 `dotnet clean`），再确认
-`--selftest` 里 `admin=True` 且温度不是 `--`。只 `dotnet publish` 会复用 `obj/`
-缓存的旧 apphost，权限等级被静默忽略。
+`--selftest` 里应看到 `admin=True`、`pawnio=True`，且温度不是 `--`。
+两个容易误判的点：
+
+- **运行 `--selftest` 前先退出正在跑的面板**。SuperIO 芯片（风扇、主板温度）同一时刻只能被
+  一个进程访问，两个进程同时开着会出现 `cpu_fan --`、`board_temp --`，看起来像驱动坏了，
+  其实只是争用
+- 只 `dotnet publish` 会复用 `obj/` 缓存的旧 apphost，权限等级被静默忽略，务必先 `dotnet clean`
+
+PawnIO 驱动不在阻止列表里，但如果机器上根本没装（`pawnio : False`），温度会全部为空 ——
+从 [pawnio.eu](https://pawnio.eu/) 安装一次即可。
 
 ## 提交信息
 

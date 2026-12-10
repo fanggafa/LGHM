@@ -301,7 +301,7 @@ internal sealed class GlassWindow : IDisposable
     }
 
     /// <summary>Force a fresh frame; used when the panel size or DPI changes.</summary>
-    public void Invalidate() 
+    public void Invalidate()
     {
         _frame?.Dispose();
         _frame = null;

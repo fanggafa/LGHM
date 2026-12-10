@@ -32,14 +32,15 @@
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
 
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>Liquid Glass 硬件监控</Product>
 
     <!-- CA1416: the TFM is windows-only, the analyzer still flags the P/Invoke
-         surface. IL2xxx: every trim warning comes from LibreHardwareMonitor and
-         HidSharp reflecting over their own types; both are referenced assemblies
-         we cannot annotate, and the app only ever runs on Windows x64. -->
-    <NoWarn>$(NoWarn);CA1416;IL2026;IL2057;IL2062;IL2067;IL2072;IL2075;IL2091;IL2104</NoWarn>
+         surface. IL2xxx: every trim warning comes from third-party assemblies
+         (LibreHardwareMonitor, BlackSharp.Core, HidSharp, System.Management)
+         reflecting over their own types; none of them can be annotated from
+         here, and the app only ever runs on Windows x64. -->
+    <NoWarn>$(NoWarn);CA1416;IL2026;IL2057;IL2062;IL2067;IL2072;IL2075;IL2077;IL2090;IL2091;IL2104</NoWarn>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
   </PropertyGroup>
 
@@ -51,8 +52,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Sensor stack: native net8.0 build, no interop bridge in between. -->
-    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.4" />
+    <!-- Sensor stack: native net8.0 build, no interop bridge in between.
+         0.9.6 replaced the embedded WinRing0 kernel driver with PawnIO, which is
+         signed and not on Microsoft's vulnerable-driver blocklist. 0.9.4 and
+         earlier ship WinRing0x64.sys, and Windows refuses to load it on any
+         machine with the blocklist or memory integrity enabled. -->
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="System.Drawing.Common" Version="8.0.10" />
   </ItemGroup>
 

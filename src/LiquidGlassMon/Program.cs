@@ -117,6 +117,7 @@ internal static class Program
             sb.AppendLine($"sensors_ms   : {sw.ElapsedMilliseconds}");
             sb.AppendLine($"admin        : {snap.Elevated}");
             sb.AppendLine($"sensors_ok   : {snap.SensorsReady} ({sampler.LhmFailure ?? "no error"})");
+            sb.AppendLine($"pawnio       : {sampler.PawnIoInstalled}");
             sb.AppendLine($"cpu_load     : {Theme.Pct(snap.CpuLoad, 1)}");
             sb.AppendLine($"cpu_temp     : {Theme.Temp(snap.CpuTemp)}");
             sb.AppendLine($"cpu_clock    : {(snap.CpuClockMhz is double c ? $"{c:0} MHz" : "--")}");
