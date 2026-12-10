@@ -27,7 +27,7 @@ git checkout -b feat/my-feature
 
 # 2. 开发并本地验证
 dotnet build src\LiquidGlassMon -c Release
-.\build.ps1                     # 出单文件并用 --selftest 验证
+.\build.ps1 -SelfTest           # 出单文件，并立刻用 --selftest 验证（需管理员）
 
 # 3. 提交
 git add -A
@@ -62,6 +62,11 @@ git push -u origin feat/my-feature
 
 `--render` 输出的是带 alpha 的帧，检查观感时请先合成到深色背景上，
 否则透明区域会被看图工具显示成白色，误判成"玻璃发白"。
+
+**打包不要手敲 `dotnet publish`**：`build.ps1` 是打包规则的唯一实现（Clean → publish →
+体积上限 → 散落文件检查 → 清单校验 → SHA256），CI 的 `package` 任务和 Release 工作流都直接
+调用它。绕开脚本手工发布的产物，最容易漏掉第一次 Clean 后的清单校验。
+刷新仓库里随包分发的 `release/` 用 `.\build.ps1 -Output release`。
 
 **提权相关改动的验证方式**：`requireAdministrator` 是嵌在 apphost 里的，
 改完 `app.manifest` 必须 `.\build.ps1`（内含 `dotnet clean`），再确认

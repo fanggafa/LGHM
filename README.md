@@ -54,11 +54,18 @@ dotnet publish -c Release -r win-x64 -o ..\..\dist
 # 产物：dist\LiquidGlassMon.exe
 ```
 
-仓库根目录的 `build.ps1` 封装了同样的流程（含清理与体积校验）：
+仓库根目录的 `build.ps1` 封装了同样的流程，并且把「打包规则」集中在这一个文件里
+——CI 和 Release 工作流都调用它，本地构建与发布产物不会走样：
 
 ```powershell
-.\build.ps1
+.\build.ps1                      # 产物：dist\LiquidGlassMon.exe + dist\SHA256SUMS.txt
+.\build.ps1 -SelfTest            # 出包后立刻跑一次 --selftest（需管理员权限）
+.\build.ps1 -Output release      # 刷新仓库里随包分发的那个产物
 ```
+
+脚本做了什么：`dotnet clean`（清单嵌在 apphost 里，不清缓存会沿用旧提权级别）→
+`dotnet publish` 单文件 → 体积上限 22 MB（超了说明裁剪失效）→ 确认发布目录没有散落的
+依赖文件 → grep 二进制确认 `requireAdministrator` 真的在里面 → 写 SHA256。
 
 ---
 
@@ -219,7 +226,7 @@ dotnet publish src\LiquidGlassMon -c Release -r win-x64 -o dist
 ## 项目结构
 
 ```
-├── build.ps1                     一键构建（Clean → publish → 体积校验）
+├── build.ps1                     一键构建（Clean → publish → 清单与体积校验 → SHA256）
 ├── src/LiquidGlassMon/
 │   ├── LiquidGlassMon.csproj     net8.0-windows，单文件裁剪发布参数
 │   ├── app.manifest              requireAdministrator / per-monitor v2 DPI
