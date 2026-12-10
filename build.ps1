@@ -143,7 +143,10 @@ if ($raw -notmatch 'requireAdministrator') {
 }
 
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-"$hash  LiquidGlassMon.exe" | Out-File -Encoding ascii (Join-Path $Output "SHA256SUMS.txt")
+# Hand-written rather than Out-File: that cmdlet always emits CRLF, and the stray
+# \r becomes part of the file name for sha256sum on macOS and Linux.
+[System.IO.File]::WriteAllText((Join-Path $Output "SHA256SUMS.txt"),
+    "$hash  LiquidGlassMon.exe`n", [System.Text.Encoding]::ASCII)
 
 Write-Host ("version: {0}" -f $version)
 Write-Host ("exe:     {0} ({1:N2} MB)" -f $exe, $sizeMb)

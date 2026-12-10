@@ -15,6 +15,43 @@ internal static class Program
     {
         long startTick = (long)Native.GetTickCount64();
 
+        // --resume-after <pid>: the updater's hand-off. The old process still owns
+        // the file we just replaced and still holds the single-instance mutex, so
+        // nothing may happen until it is gone. Consumed here so the rest of the
+        // command line (--selftest and friends) still works behind it.
+        if (args.Length > 1 && args[0] == "--resume-after")
+        {
+            WaitForExit(args[1]);
+            args = args[2..];
+        }
+
+        // --check-update [report]: the same code path the settings row uses, with
+        // no message loop, so a release can be verified from a console.
+        if (args.Length > 0 && args[0] == "--check-update")
+        {
+            var updater = new Updater();
+            updater.CheckNow();
+            string report = args.Length > 1 ? args[1] : "update-check.txt";
+            try
+            {
+                File.WriteAllText(report,
+                    $"current : {updater.CurrentText}\n" +
+                    $"latest  : {updater.Latest}\n" +
+                    $"state   : {updater.State}\n" +
+                    $"detail  : {updater.Message}\n");
+            }
+            catch { }
+
+            // 0 up to date, 10 an update exists (by design not a failure), 1 failed.
+            Environment.Exit(updater.State switch
+            {
+                UpdateState.UpToDate => 0,
+                UpdateState.Available => 10,
+                _ => 1,
+            });
+            return;
+        }
+
         // --selftest <path>: dump what the sensor layer actually sees. Used by CI
         // and by anyone verifying a trimmed build on a new machine.
         if (args.Length > 0 && args[0] == "--selftest")
@@ -54,6 +91,27 @@ internal static class Program
             return;
         }
 
+        // --update-now [report]: upgrade this file in place without a UI. Exit
+        // code 0 when a newer build was installed and started, 1 otherwise, so a
+        // scheduled task can tell "already current" from "the download broke".
+        if (args.Length > 0 && args[0] == "--update-now")
+        {
+            var updater = new Updater();
+            bool installed = updater.InstallNow();
+            string report = args.Length > 1 ? args[1] : "update.txt";
+            try
+            {
+                File.WriteAllText(report,
+                    $"current : {updater.CurrentText}\n" +
+                    $"latest  : {updater.Latest}\n" +
+                    $"result  : {updater.State}\n" +
+                    $"detail  : {updater.Message}\n");
+            }
+            catch { }
+            Environment.Exit(installed ? 0 : 1);
+            return;
+        }
+
         // --render <png> [panel|details|processes|settings]: paint one frame
         // straight to a file. Lets the layout be reviewed without the layered
         // window (and without a capture step) while iterating on the look.
@@ -63,6 +121,10 @@ internal static class Program
                         args.Length > 2 ? args[2] : "panel");
             return;
         }
+
+        // A previous update left the old build beside the exe as "<exe>.old"; it
+        // is unlocked now, so this is the first and only chance to remove it.
+        Updater.CleanupBackup();
 
         using var mutex = new Mutex(initiallyOwned: true, @"Local\LiquidGlassMon.SingleInstance", out bool isNew);
         if (!isNew) return;
@@ -82,6 +144,17 @@ internal static class Program
         }
 
         app.Quit();
+    }
+
+    private static void WaitForExit(string pidText)
+    {
+        if (!int.TryParse(pidText, out int pid)) return;
+        try
+        {
+            using var previous = System.Diagnostics.Process.GetProcessById(pid);
+            previous.WaitForExit(20_000);
+        }
+        catch { } // already gone, which is exactly what we are waiting for
     }
 
     private static void RenderToPng(string path, string which)
@@ -107,7 +180,9 @@ internal static class Program
                 bmp = new ProcessSheet { Scale = scale, Snap = snap }.Render();
                 break;
             case "settings":
-                bmp = new SettingsSheet { Scale = scale, Settings = AppSettings.Load() }.Render();
+                var settings = new SettingsSheet { Scale = scale, Settings = AppSettings.Load() };
+                ApplyFakeUpdate(settings);
+                bmp = settings.Render();
                 break;
             default:
                 var view = new PanelView { Scale = scale, Info = inv };
@@ -119,6 +194,38 @@ internal static class Program
         bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
         Console.WriteLine($"{path} {bmp.Width}x{bmp.Height}");
         bmp.Dispose();
+    }
+
+    /// <summary>
+    /// LGM_UPDATE_STATE=checking|uptodate|available|downloading|applying|failed
+    /// (plus LGM_UPDATE_LATEST / LGM_UPDATE_PROGRESS / LGM_UPDATE_MESSAGE) lets
+    /// the settings sheet be reviewed in every state without cutting a release.
+    /// Honoured by --render only; the running app never reads these.
+    /// </summary>
+    private static void ApplyFakeUpdate(SettingsSheet sheet)
+    {
+        sheet.CurrentVersion = Updater.RunningVersion;
+        string state = Environment.GetEnvironmentVariable("LGM_UPDATE_STATE") ?? "";
+        switch (state)
+        {
+            case "checking": sheet.UpdateState = UpdateState.Checking; break;
+            case "uptodate": sheet.UpdateState = UpdateState.UpToDate; break;
+            case "available":
+                sheet.UpdateState = UpdateState.Available;
+                sheet.UpdateLatest = Environment.GetEnvironmentVariable("LGM_UPDATE_LATEST") ?? "v0.4.1";
+                break;
+            case "downloading":
+                sheet.UpdateState = UpdateState.Downloading;
+                sheet.UpdateProgress = int.TryParse(Environment.GetEnvironmentVariable("LGM_UPDATE_PROGRESS"), out int pct)
+                    ? pct : 62;
+                break;
+            case "applying": sheet.UpdateState = UpdateState.Applying; break;
+            case "failed":
+                sheet.UpdateState = UpdateState.Failed;
+                sheet.UpdateMessage = Environment.GetEnvironmentVariable("LGM_UPDATE_MESSAGE")
+                                      ?? "无法连接更新服务器，请检查网络或代理";
+                break;
+        }
     }
 
     private static void WriteSelfTest(string path)

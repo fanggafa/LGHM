@@ -10,11 +10,14 @@ namespace LiquidGlassMon;
 internal sealed class App
 {
     public const uint WM_APP_REFRESH = 0x8000 + 2;
+    private const uint WM_APP_UPDATE = 0x8000 + 3;
+    private const uint WM_APP_RESTART = 0x8000 + 4;
     private const int WM_QUIT = 0x0012;
 
     private readonly GlassWindow _host = new() { Name = "host" };
     private readonly PanelView _view = new();
     private readonly Sampler _sampler = new();
+    private readonly Updater _updater = new();
     private AppSettings _settings = new();
 
     private TrayIcon? _tray;
@@ -23,12 +26,15 @@ internal sealed class App
     private GlassWindow? _processes;
     private DetailsSheet? _detailsSheet;
     private ProcessSheet? _processSheet;
+    private SettingsSheet? _settingsSheet;
     private GlassWindow? _settingsWindow;
 
     private Snapshot? _pending;
     private bool _visible;
     private bool _topmost = true;
     private int _tick;
+    private string _notifiedUpdate = "";
+    private readonly Stopwatch _sinceCheck = Stopwatch.StartNew();
     private readonly Stopwatch _sinceStart = Stopwatch.StartNew();
 
     /// <summary>--sheet &lt;details|processes|settings&gt;: opens a sheet on launch for visual checks.</summary>
@@ -59,6 +65,18 @@ internal sealed class App
         _sampler.Interval = _settings.Interval;
         _sampler.Sampled += OnSampled;
         _sampler.Start();
+
+        // An unreachable GitHub must never delay the panel: the check runs on the
+        // thread pool and reports back through a posted message like the sampler.
+        _updater.Changed += () =>
+        {
+            if (_host.IsAlive) Native.PostMessageW(_host.Handle, WM_APP_UPDATE, IntPtr.Zero, IntPtr.Zero);
+        };
+        _updater.RestartRequested += () =>
+        {
+            if (_host.IsAlive) Native.PostMessageW(_host.Handle, WM_APP_RESTART, IntPtr.Zero, IntPtr.Zero);
+        };
+        _updater.Check();
 
         // WMI inventory costs ~300ms on the first query: keep it off the paint
         // path and fill the panel in when it lands.
@@ -345,8 +363,13 @@ internal sealed class App
         {
             _settingsWindow.Destroy();
             _settingsWindow = null;
+            _settingsSheet = null;
             return;
         }
+
+        // Opening settings is a natural moment to ask again, but only if the
+        // startup check has not produced an answer yet.
+        if (_updater.State == UpdateState.Idle) _updater.Check();
 
         var draft = new AppSettings
         {
@@ -357,6 +380,8 @@ internal sealed class App
         };
 
         var sheet = new SettingsSheet { Scale = _view.Scale, Settings = draft };
+        SyncUpdate(sheet);
+        _settingsSheet = sheet;
         var (w, h) = sheet.Size();
         var work = WorkArea();
 
@@ -372,6 +397,18 @@ internal sealed class App
             {
                 _settingsWindow?.Destroy();
                 _settingsWindow = null;
+                _settingsSheet = null;
+                return;
+            }
+
+            if (key == "update")
+            {
+                // 「更新」is only painted when a release is actually known, so a
+                // click on 「检查」can never start a download by accident.
+                if (_updater.State == UpdateState.Available) _updater.Install();
+                else if (!_updater.Busy) _updater.Check();
+                SyncUpdate(sheet);
+                _settingsWindow?.Refresh();
                 return;
             }
 
@@ -391,6 +428,7 @@ internal sealed class App
                 _panel?.Refresh();
                 _settingsWindow?.Destroy();
                 _settingsWindow = null;
+                _settingsSheet = null;
                 return;
             }
 
@@ -424,6 +462,10 @@ internal sealed class App
 
     private void OnHostMessage(uint msg, IntPtr wParam, IntPtr lParam)
     {
+        if (msg == WM_APP_UPDATE) { OnUpdateChanged(); return; }
+        // The swap is done and the new process is already waiting on our pid:
+        // leaving the loop here is what makes the hand-off finish.
+        if (msg == WM_APP_RESTART) { Quit(); return; }
         if (msg != WM_APP_REFRESH) return;
 
         var snap = _pending;
@@ -469,6 +511,44 @@ internal sealed class App
         _processes?.Refresh();
 
         _tick++;
+
+        // A tray app can run for weeks, so one startup check is not enough. Six
+        // hours is frequent enough to notice a release the day it lands, and the
+        // API allows 60 requests an hour unauthenticated.
+        if (_sinceCheck.Elapsed.TotalHours >= 6 && !_updater.Busy)
+        {
+            _sinceCheck.Restart();
+            _updater.Check();
+        }
+    }
+
+    // ----------------------------------------------------------------- update
+
+    private void OnUpdateChanged()
+    {
+        // One balloon per version: checking every few hours should not nag, and a
+        // dismissed tip must not come back until something actually changed.
+        if (_updater.State == UpdateState.Available && _updater.Latest != _notifiedUpdate)
+        {
+            _notifiedUpdate = _updater.Latest;
+            _tray?.Notify("发现新版本 " + _updater.Latest,
+                "托盘菜单 → 设置 → 软件更新，点「更新」即可自动完成");
+        }
+
+        if (_settingsSheet is not null)
+        {
+            SyncUpdate(_settingsSheet);
+            _settingsWindow?.Refresh();
+        }
+    }
+
+    private void SyncUpdate(SettingsSheet sheet)
+    {
+        sheet.UpdateState = _updater.State;
+        sheet.UpdateLatest = _updater.Latest;
+        sheet.UpdateMessage = _updater.Message;
+        sheet.UpdateProgress = _updater.Progress;
+        sheet.CurrentVersion = _updater.CurrentText;
     }
 
     // ------------------------------------------------------------------ tray
@@ -491,6 +571,11 @@ internal sealed class App
             }),
             _topmost ? ("√ 置顶显示", () => { _topmost = false; ApplyTopmost(); }) : ("置顶显示", () => { _topmost = true; ApplyTopmost(); }),
             (null!, null),
+            (_updater.State == UpdateState.Available ? $"有新版本 {_updater.Latest}" : "检查更新", () =>
+            {
+                OpenSettings();
+                if (_updater.State != UpdateState.Available) _updater.Check();
+            }),
             ("退出", Quit),
         };
     }
