@@ -45,6 +45,12 @@ internal static class PawnIoInstaller
     /// Programs-and-Features entry, which is exactly the right question: the
     /// driver ships as part of that package, not on its own.
     /// </summary>
+    /// <summary>
+    /// Whether the sensor library considers the driver usable. Only for reporting:
+    /// this value is computed once per process, so asking before an install pins
+    /// it to false for the rest of the run - which is exactly how a fresh install
+    /// ends up looking broken. Never use it to decide whether to install.
+    /// </summary>
     public static bool IsPresent()
     {
         try { return LibreHardwareMonitor.PawnIo.PawnIo.IsInstalled; }
@@ -78,16 +84,9 @@ internal static class PawnIoInstaller
     {
         message = "";
 
-        if (IsPresent()) return DriverInstallResult.AlreadyInstalled;
-
-        // The package is on disk but the kernel service is not: Windows will
-        // finish the install on reboot. Reinstalling would not speed that up, so
-        // say what is actually pending.
-        if (IsPackageInstalled())
-        {
-            message = "驱动已安装，重启后生效";
-            return DriverInstallResult.RebootRequired;
-        }
+        // Own check, not the library's: see IsPresent's note. Reading the
+        // library flag here would poison its one-shot cache before we install.
+        if (IsPackageInstalled()) return DriverInstallResult.AlreadyInstalled;
 
         if (!IsElevated())
         {
@@ -160,11 +159,10 @@ internal static class PawnIoInstaller
                 // Exit code 0 does not guarantee the entry exists yet: the setup
                 // is a bootstrapper that can return while a helper still does the
                 // work. Give it a few seconds before calling the install a no-op
-                // - otherwise a slow machine gets told the install failed and the
-                // driver gets installed twice.
+                // - otherwise a slow machine is told it failed and installs twice.
                 for (int waited = 0; waited < PresenceTimeoutMs; waited += 500)
                 {
-                    if (IsPresent())
+                    if (IsPackageInstalled())
                     {
                         message = "驱动安装完成";
                         return DriverInstallResult.Installed;
@@ -172,17 +170,7 @@ internal static class PawnIoInstaller
                     Thread.Sleep(500);
                 }
 
-                // The package can land without the driver being registered: the
-                // kernel service only appears once Windows finishes the install on
-                // reboot. That is not a failure, and telling the user so is more
-                // useful than a generic "install failed" they cannot act on.
-                if (IsPackageInstalled())
-                {
-                    message = "驱动已安装，重启后生效";
-                    return DriverInstallResult.RebootRequired;
-                }
-
-                message = "安装程序返回 0，但既没有 PawnIO 条目也没有驱动文件";
+                message = "安装程序返回 0，但注册表里没有 PawnIO 条目";
                 return DriverInstallResult.Failed;
             }
             if (code == RebootRequiredCode)

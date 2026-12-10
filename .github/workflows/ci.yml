@@ -12,6 +12,10 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # Manual re-run, for the case where an event never reached Actions: a red X
+  # whose logs are gone is otherwise impossible to re-check without inventing a
+  # commit.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -194,11 +198,10 @@ jobs:
             Write-Output "::error title=driver install did not take::$note"
             exit 1
           }
-          # A reboot-pending install legitimately reports present: False - the
-          # service is only created while Windows shuts down. Only a claimed
-          # "Installed" has to be visible immediately.
-          if ($result -eq "Installed" -and $text -notmatch "(?m)^present\s*:\s*True") {
-            Write-Output "::error title=driver reported success but is absent::$note"
+          # A reboot-pending install is still a success on a machine we throw
+          # away. Only a claimed "Installed" has to be registered immediately.
+          if ($result -eq "Installed" -and $text -notmatch "(?m)^package\s*:\s*True") {
+            Write-Output "::error title=driver reported success but is not registered::$note"
             exit 1
           }
           Write-Output "install step ok: $note"
