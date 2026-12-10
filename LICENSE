@@ -39,12 +39,19 @@ licenses; the MIT grant above covers this project's source code only.
     License: see the license file referenced by the NuGet package
              http://www.zer7.com/files/oss/hidsharp/LICENSE.txt
 
-  PawnIO (kernel driver, NOT bundled - installed separately by the user)
+  PawnIO driver and installer (PawnIO_setup.exe, embedded and run on first start)
     License: GPL-2.0 with the IOCTL linking exception
     https://github.com/namazso/PawnIO
-    This project neither ships nor modifies PawnIO. It talks to it only through
-    the documented device IOCTL interface, via LibreHardwareMonitorLib, which
-    the GPL-2.0 linking exception explicitly permits.
+    https://github.com/namazso/PawnIO.Setup
+
+    The publisher's official, unmodified setup binary is embedded in the
+    executable and, when the driver is absent, extracted byte-for-byte to a temp
+    file and run with its documented silent switches. Its SHA256 is pinned in
+    build.ps1, so a tampered download can never reach a release. This project
+    does not modify PawnIO and does not link against it: the driver is used only
+    through the documented device IOCTL interface, which the GPL-2.0 linking
+    exception explicitly permits. The driver itself is installed by that
+    installer and can be removed normally from Windows' Apps & Features.
 
 MPL-2.0 is a file-level copyleft license: it applies to the LibreHardwareMonitor
 files themselves, not to this project's source, which only references them as a

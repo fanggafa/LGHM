@@ -66,9 +66,9 @@ jobs:
           }
 
           $tracked = git ls-files
-          # release/ is the one place a binary is meant to live: it mirrors the
-          # asset attached to the GitHub Release.
-          $bad = $tracked | Where-Object { $_ -match '\.(sys|dll|pdb)$' -or ($_ -match '\.exe$' -and $_ -notmatch '^release/') }
+          # Nothing compiled is committed any more: the executable is published on
+          # the Releases page, where its SHA256 sits next to it.
+          $bad = $tracked | Where-Object { $_ -match '\.(sys|dll|exe|pdb)$' }
           if ($bad) { $failed += "binary artefacts are committed: $($bad -join ', ')" }
 
           $build = $tracked | Where-Object { $_ -match '(^|/)(bin|obj)/' }
@@ -125,8 +125,14 @@ jobs:
 
           Get-Content $out
           $text = Get-Content $out -Raw
-          foreach ($key in @("admin", "sensors_ok", "pawnio")) {
+          foreach ($key in @("admin", "sensors_ok", "pawnio", "driver_bundle", "driver")) {
             if ($text -notmatch "(?m)^$key\s+:") { throw "selftest report is missing '$key'" }
+          }
+          # A release that cannot install its own driver is a broken release: this
+          # is the one line that catches a failed installer download at build time
+          # instead of on a user's clean machine.
+          if ($text -notmatch "(?m)^driver_bundle\s+:\s*True") {
+            throw "the PawnIO installer is not embedded in the build"
           }
 
   # Warnings from the sensor stack are suppressed in the csproj, so anything

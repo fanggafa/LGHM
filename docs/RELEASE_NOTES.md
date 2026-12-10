@@ -1,39 +1,53 @@
-# 液态玻璃硬件监控 v0.2.0
+# 液态玻璃硬件监控 v0.3.0
 
-> 修复内核隔离机器上读不到 CPU 温度的问题。**这一版需要先安装 PawnIO 驱动。**
+> **现在只下载一个文件就够了。** 传感器驱动随程序分发，首次启动自动装好，不再需要先去装 PawnIO。
 
 ![panel](https://raw.githubusercontent.com/fanggafa/liquid-glass/main/docs/panel.png?v=2)
 
-## 为什么必须装 PawnIO
+## 本版解决的问题
 
-0.1.0 用的传感器库内置 `WinRing0x64.sys`。这个驱动能直接读写 MSR 与 SMBus，长期被当作提权工具滥用，微软已把它列入**易受攻击的驱动程序阻止列表**。在开启内核隔离 / 内存完整性的机器上，系统会直接拒绝加载：
+v0.2.0 修好了「内核隔离机器读不到温度」，但代价是用户必须先自己去 [pawnio.eu](https://pawnio.eu/)
+下载驱动、管理员运行一次，否则 CPU 温度、功耗、风扇、主板温度全是「无传感器」。
+对一个双击即用的托盘工具来说，这个前置步骤不该存在。
 
-- 系统日志：`R0… 服务启动失败：系统资源不足（错误 1450）`
-- 面板表现：CPU 温度、功耗、风扇、主板温度全部显示「无传感器」，而 GPU 温度正常（GPU 走厂商驱动 API，不需要内核驱动）
-
-v0.2.0 把传感器库升到 **0.9.6**，内核驱动换成 **PawnIO**：同样负责 MSR / SuperIO 访问，但它是签名驱动、不在阻止列表内，HWiNFO 等商业软件也已改用它。
+v0.3.0 把官方 `PawnIO_setup.exe` 嵌进单文件里：程序启动时如果发现驱动缺失，会在打开传感器层之前
+用 `-install -silent` 静默装好，然后照常读温度。**用户侧的动作没有变化，依然是双击一个 exe。**
 
 ## 升级步骤
 
-1. 从 [pawnio.eu](https://pawnio.eu/) 下载 PawnIO 安装包，**管理员运行一次**
-2. 退出旧版面板（托盘右键 → 退出），把 `LiquidGlassMon.exe` 替换为新版
-3. 重新打开，`温度` 一行应显示真实读数
+直接替换 `LiquidGlassMon.exe` 即可。
 
-验证驱动是否就位，`--selftest` 输出里应有：
+- 已经装过 PawnIO 的机器：程序检测到驱动存在，不会重复安装，行为与 0.2.0 完全一致
+- 没装过的机器：首次启动会自动安装，之后正常使用
+
+验证方式，`--selftest` 输出里应看到：
 
     pawnio       : True
+    driver_bundle: True
+    driver       : Ready (AlreadyInstalled)
     cpu_temp     : 33°
 
-## 本版变更
+## 关于那个驱动安装包
 
-- 传感器库 0.9.4 → **0.9.6**，WinRing0 → **PawnIO**
-- `--selftest` 新增 `pawnio : True/False`
-- PawnIO 缺失时不再静默失败，`sensors_ok` 会写明「PawnIO 驱动未安装」
-- README 新增「关于 PawnIO 驱动」一节；LICENSE 第三方清单更新并补充 PawnIO 的 GPL-2.0 + IOCTL 例外说明
+- 用的是发布者的**官方签名安装包**，字节未做任何改动，SHA256 在构建时校验
+  （优先 2.2.0，取不到时回退 2.1.0，两者的哈希都写死在 `build.ps1` 里）
+- 只在需要时解包到 `%TEMP%\LiquidGlassMon\`，驱动本体装进系统 DriverStore，
+  在「应用和功能」里是正常的 `PawnIO` 条目，可随时卸载
+- 需要批量部署或不想自动安装：`LiquidGlassMon.exe --install-driver 报告.txt`，
+  退出码 `0` 成功 / `3010` 已装但需重启 / `1` 失败
+- 许可说明见 [LICENSE](https://github.com/fanggafa/liquid-glass/blob/main/LICENSE)：PawnIO 为
+  GPL-2.0 + IOCTL 例外，本项目不修改、不链接它，只通过文档化的设备 IOCTL 接口使用
+
+## 界面
+
+驱动状态现在会区分写清楚：安装中显示「安装驱动…」，缺失显示「驱动未安装」，
+装完需要重启则显示「重启后生效」——不再一律含糊地写成「无传感器」。
 
 ## 其余功能不变
 
-CPU / GPU / 内存 / 磁盘 / 网络 / Ping / 温度 / 风扇 / 迷你折线 / 进程管理 / 硬件详情 / 设置弹层全部保留，界面与 0.1.0 一致。
+CPU / GPU / 内存 / 磁盘 / 网络 / Ping / 温度 / 风扇 / 迷你折线 / 进程管理 / 硬件详情 / 设置弹层全部保留。
+
+体积：单文件 17.55 MB → **20.6 MB**（多出来的是 3.07 MB 的驱动安装包）。
 
 **校验**：`SHA256SUMS.txt` 随附件提供。
 

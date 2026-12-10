@@ -6,8 +6,10 @@ obj/
 .vs/
 publish/
 
-# Keep dist/ ignored locally, but release/ holds the shipped single-file exe.
+# Build output is never committed: the executable lives on the Releases page,
+# where the SHA256 published alongside it can actually be checked.
 dist/
+release/
 
 # Screenshots taken during verification; the docs screenshots are tracked.
 *.png
@@ -15,6 +17,9 @@ dist/
 
 # Kernel driver the sensor library drops beside the exe at runtime
 *.sys
+
+# The PawnIO setup binary is fetched by build.ps1 and embedded; never committed.
+src/LiquidGlassMon/Resources/*.exe
 
 # Local artefacts
 *.log

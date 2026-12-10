@@ -39,6 +39,19 @@ internal sealed class Sampler : IDisposable
     /// <summary>Whether the PawnIO kernel driver is present, for --selftest.</summary>
     public bool PawnIoInstalled => _lhm.PawnIoInstalled;
 
+    /// <summary>Whether the build carries the embedded driver installer.</summary>
+    public bool PawnIoBundled => PawnIoInstaller.IsBundled;
+
+    /// <summary>Outcome of the last install attempt, for --selftest.</summary>
+    public DriverInstallResult DriverResult { get; private set; } = DriverInstallResult.AlreadyInstalled;
+
+    /// <summary>Human-readable reason when an install attempt failed.</summary>
+    public string DriverMessage => _driverMessage;
+
+    private volatile bool _driverInstalling;
+    private volatile bool _probed;
+    private string _driverMessage = "";
+
     public static bool IsAdmin
     {
         get
@@ -65,11 +78,19 @@ internal sealed class Sampler : IDisposable
 
     private void Loop()
     {
-        // Prime the counters so the first painted frame has real rates.
-        SampleOnce();
+        // First frame from Windows counters and WMI only: the panel is on screen
+        // by now and should never sit blank while the driver work below happens.
+        Current = SampleOnce();
+        Sampled?.Invoke(Current);
 
-        // The driver probe is slow (~3s); the panel is already on screen by now
-        // and simply shows "--" for temperatures until this returns.
+        // A first run on a clean machine has no PawnIO driver, and without it the
+        // whole temperature half of the panel reads as "--". The official setup
+        // binary is embedded, so install it here, before the sensor layer opens -
+        // one download, no separate driver step for the user.
+        InstallDriverIfMissing();
+
+        // The driver probe is slow (~3s); the panel simply shows "--" for
+        // temperatures until this returns.
         _lhm.Open();
 
         while (!_stop)
@@ -90,8 +111,47 @@ internal sealed class Sampler : IDisposable
     /// <summary>Blocking one-shot used by --selftest; opens the driver synchronously.</summary>
     public Snapshot SelfTest()
     {
+        // Diagnostics report, they do not repair: installing a kernel driver as a
+        // side effect of "--selftest" would be a surprise. Just record that the
+        // probe ran so the report describes a known state.
+        _probed = true;
         _lhm.Open();
         return SampleOnce();
+    }
+
+    /// <summary>
+    /// Runs the embedded PawnIO installer when the driver is absent, publishing a
+    /// frame before and after so the panel can say what it is waiting for.
+    /// </summary>
+    private void InstallDriverIfMissing()
+    {
+        try
+        {
+            if (PawnIoInstaller.IsPresent() || !PawnIoInstaller.IsBundled)
+            {
+                DriverResult = PawnIoInstaller.IsPresent()
+                    ? DriverInstallResult.AlreadyInstalled
+                    : DriverInstallResult.NotBundled;
+                return;
+            }
+
+            _driverInstalling = true;
+            try
+            {
+                Current = SampleOnce();
+                Sampled?.Invoke(Current);
+
+                DriverResult = PawnIoInstaller.Ensure(out _driverMessage);
+            }
+            finally
+            {
+                _driverInstalling = false;
+            }
+        }
+        finally
+        {
+            _probed = true;
+        }
     }
 
     /// <summary>
@@ -103,6 +163,7 @@ internal sealed class Sampler : IDisposable
     /// </summary>
     public Snapshot SelfTestStable(int passes = 3, int intervalMs = 900)
     {
+        _probed = true;
         _lhm.Open();
         var snap = SampleOnce();
         for (int i = 1; i < passes; i++)
@@ -134,6 +195,15 @@ internal sealed class Sampler : IDisposable
             Elevated = IsAdmin,
             CpuThreads = _cores,
             CpuCores = _cores / 2,
+
+            // Until the probe has actually run, "missing driver" is a guess, and
+            // guessing makes the first frame accuse the machine of a fault it
+            // does not have.
+            Driver = !_probed ? DriverState.Unknown
+                   : _driverInstalling ? DriverState.Installing
+                   : _lhm.PawnIoInstalled ? DriverState.Ready
+                   : DriverResult == DriverInstallResult.RebootRequired ? DriverState.NeedsReboot
+                   : DriverState.Missing,
         };
 
         ReadCpuLoad(s);

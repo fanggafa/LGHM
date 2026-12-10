@@ -45,7 +45,7 @@ git push -u origin feat/my-feature
 | `sanity` | 清单是否为 `requireAdministrator`、csproj 版本号是否三段式、仓库里有没有误提交的驱动/构建产物、有没有残留旧仓库名 |
 | `test` | Release 构建后真正运行一次 `--selftest`，确认裁剪后的单文件能启动 |
 | `build` | `-warnaserror` 构建，并校验 exe 内嵌的清单 |
-| `package` | 发布单文件，体积上限 22 MB，输出 SHA256 并上传产物 |
+| `package` | 发布单文件，体积上限 24 MB，输出 SHA256 并上传产物 |
 
 ## 本地验证
 
@@ -63,10 +63,9 @@ git push -u origin feat/my-feature
 `--render` 输出的是带 alpha 的帧，检查观感时请先合成到深色背景上，
 否则透明区域会被看图工具显示成白色，误判成"玻璃发白"。
 
-**打包不要手敲 `dotnet publish`**：`build.ps1` 是打包规则的唯一实现（Clean → publish →
+**打包不要手敲 `dotnet publish`**：`build.ps1` 是打包规则的唯一实现（取驱动 → Clean → publish →
 体积上限 → 散落文件检查 → 清单校验 → SHA256），CI 的 `package` 任务和 Release 工作流都直接
 调用它。绕开脚本手工发布的产物，最容易漏掉第一次 Clean 后的清单校验。
-刷新仓库里随包分发的 `release/` 用 `.\build.ps1 -Output release`。
 
 **提权相关改动的验证方式**：`requireAdministrator` 是嵌在 apphost 里的，
 改完 `app.manifest` 必须 `.\build.ps1`（内含 `dotnet clean`），再确认
@@ -78,8 +77,13 @@ git push -u origin feat/my-feature
   其实只是争用
 - 只 `dotnet publish` 会复用 `obj/` 缓存的旧 apphost，权限等级被静默忽略，务必先 `dotnet clean`
 
-PawnIO 驱动不在阻止列表里，但如果机器上根本没装（`pawnio : False`），温度会全部为空 ——
-从 [pawnio.eu](https://pawnio.eu/) 安装一次即可。
+PawnIO 驱动不在阻止列表里，但机器上如果没装（`pawnio : False`、`driver_bundle : True` 则是装的过程
+出了问题），温度会全部为空。正常路径下程序会自己装：`build.ps1` 把官方安装包嵌进产物，首次启动
+静默执行。要单独复现安装过程用 `LiquidGlassMon.exe --install-driver 报告.txt`。
+
+`PawnIO_setup.exe` **不进仓库**，由 `build.ps1` 按需下载并按写死的 SHA256 校验，缓存在
+`src\LiquidGlassMon\Resources\`（已 gitignore）。离线开发时把安装包拷到该目录即可复现；
+`-SkipDriver` 可以出不含安装包的包，但此时程序只会提示「驱动未安装」。
 
 ## 提交信息
 

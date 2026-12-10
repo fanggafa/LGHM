@@ -265,12 +265,10 @@ internal sealed class PanelView
 
         string clock = Snap.CpuClockMhz is double mhz ? $"{mhz / 1000.0:0.00} GHz" : "--";
         string power = Snap.CpuPower is double p ? $"{p:0.0} W" : "--";
-        string fan = Snap.FanCpu is double f ? $"{f:0} RPM" : (Snap.Elevated ? "无传感器" : "需管理员权限");
+        string fan = Snap.FanCpu is double f ? $"{f:0} RPM" : NoSensorText();
 
         // A dash invites the question "why?" - name the cause instead.
-        string cpuTemp = Snap.CpuTemp is null
-            ? (Snap.Elevated ? "无传感器" : "需管理员权限")
-            : Theme.Temp(Snap.CpuTemp);
+        string cpuTemp = Snap.CpuTemp is null ? NoSensorText() : Theme.Temp(Snap.CpuTemp);
         y = Row(g, x, y, w, "温度", cpuTemp, Theme.TempColor(Snap.CpuTemp));
         y = Row(g, x, y, w, "频率", clock, Theme.TextSecondary);
         y = Row(g, x, y, w, "功耗", power, Theme.TextSecondary);
@@ -278,6 +276,19 @@ internal sealed class PanelView
 
         return y;
     }
+
+    /// <summary>
+    /// What to show where a temperature or fan reading would go. "无传感器" is
+    /// wrong on a machine that just has not installed the driver yet, and a
+    /// first run installs it automatically - so say that instead.
+    /// </summary>
+    private string NoSensorText() => Snap.Driver switch
+    {
+        DriverState.Installing => "安装驱动…",
+        DriverState.NeedsReboot => "重启后生效",
+        DriverState.Missing => "驱动未安装",
+        _ => Snap.Elevated ? "无传感器" : "需管理员权限",
+    };
 
     // ------------------------------------------------------------ gpu block
 

@@ -20,8 +20,11 @@ param(
     [string]$Configuration = "Release",
     [string]$Output = (Join-Path $PSScriptRoot "dist"),
     [string]$Dotnet = "",
-    [int]$MaxMegabytes = 22,
-    [switch]$SelfTest
+    # 24 MB rather than 22: the embedded PawnIO installer is 3.4 MB of the budget,
+    # so keeping the old number would leave barely a megabyte for real code.
+    [int]$MaxMegabytes = 24,
+    [switch]$SelfTest,
+    [switch]$SkipDriver
 )
 
 $ErrorActionPreference = "Stop"
@@ -45,6 +48,68 @@ if (-not $sdks) {
 
 $project = Join-Path $PSScriptRoot "src\LiquidGlassMon\LiquidGlassMon.csproj"
 $exe = Join-Path $Output "LiquidGlassMon.exe"
+
+# ---------------------------------------------------------------- PawnIO setup
+# The app installs the PawnIO kernel driver itself on first run, which only works
+# if the official setup binary is embedded. It is not committed (3 MB of someone
+# else's signed installer has no business in the source tree), so fetch it here
+# and pin the hash: an unsigned or tampered download must never reach a release.
+#
+# 2.2.0 is the current upstream build; 2.1.0 is what LibreHardwareMonitor ships
+# and serves as the fallback when the release CDN is unreachable.
+$driverDir = Join-Path $PSScriptRoot "src\LiquidGlassMon\Resources"
+$driverFile = Join-Path $driverDir "PawnIO_setup.exe"
+$driverSources = @(
+    @{ Url = "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe"
+       Sha256 = "1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032" },
+    @{ Url = "https://raw.githubusercontent.com/LibreHardwareMonitor/LibreHardwareMonitor/master/LibreHardwareMonitor.Windows.Forms/Resources/PawnIO_setup.exe"
+       Sha256 = "a3a46226c5e2824f4cdd42be0eecbabfc672c86f7889710f5ab1e6ad385b47a0" }
+)
+
+function Get-DrivenSetup {
+    if (Test-Path $driverFile) {
+        $h = (Get-FileHash $driverFile -Algorithm SHA256).Hash.ToLower()
+        if ($driverSources | Where-Object { $_.Sha256 -eq $h }) {
+            Write-Host "pawnio: cached (sha256 $($h.Substring(0, 12))...)"
+            return
+        }
+        Write-Host "pawnio: cached copy does not match a known hash, refetching"
+        Remove-Item $driverFile -Force
+    }
+
+    New-Item -ItemType Directory -Force -Path $driverDir | Out-Null
+    foreach ($src in $driverSources) {
+        $tmp = "$driverFile.part"
+        try {
+            Invoke-WebRequest -Uri $src.Url -OutFile $tmp -UseBasicParsing -TimeoutSec 180
+        }
+        catch {
+            Write-Warning "pawnio: download failed from $($src.Url): $($_.Exception.Message)"
+            Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+            continue
+        }
+
+        $h = (Get-FileHash $tmp -Algorithm SHA256).Hash.ToLower()
+        if ($h -ne $src.Sha256) {
+            Write-Warning "pawnio: hash mismatch from $($src.Url) (got $h), trying next source"
+            Remove-Item $tmp -Force -ErrorAction SilentlyContinue
+            continue
+        }
+
+        Move-Item -Force $tmp $driverFile
+        Write-Host "pawnio: fetched (sha256 $($h.Substring(0, 12))...)"
+        return
+    }
+
+    Write-Warning "pawnio: could not obtain the installer. The build still works, but first-run driver installation is disabled."
+}
+
+if ($SkipDriver) {
+    Write-Host "pawnio: skipped (-SkipDriver); the app will not be able to install the driver itself"
+}
+else {
+    Get-DrivenSetup
+}
 
 $version = (Select-String -Path $project -Pattern '<Version>([^<]+)</Version>').Matches[0].Groups[1].Value
 if (-not $version) { throw "cannot read <Version> from $project" }

@@ -35,12 +35,10 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 
 ### 方式一：下载即用（推荐）
 
-从 [Releases](https://github.com/fanggafa/liquid-glass/releases/latest) 下载 **`LiquidGlassMon.exe`**（15.9 MB），双击运行。
+从 [Releases](https://github.com/fanggafa/liquid-glass/releases/latest) 下载 **`LiquidGlassMon.exe`**（20.6 MB），双击运行。
 
-**无需安装 .NET 运行时，无需任何额外组件。** 单文件自包含，首次启动弹一次 UAC 授权。
-
-仓库里的 [`release/LiquidGlassMon.exe`](release/LiquidGlassMon.exe) 就是同一个产物，
-不想走 Releases 页面可以直接取。
+**无需安装 .NET 运行时，无需任何额外组件。** 单文件自包含，首次启动弹一次 UAC 授权；
+传感器驱动（PawnIO）也在这个文件里，首次运行自动装好，不需要单独下载驱动。
 
 ### 方式二：从源码构建
 
@@ -63,9 +61,13 @@ dotnet publish -c Release -r win-x64 -o ..\..\dist
 .\build.ps1 -Output release      # 刷新仓库里随包分发的那个产物
 ```
 
-脚本做了什么：`dotnet clean`（清单嵌在 apphost 里，不清缓存会沿用旧提权级别）→
-`dotnet publish` 单文件 → 体积上限 22 MB（超了说明裁剪失效）→ 确认发布目录没有散落的
-依赖文件 → grep 二进制确认 `requireAdministrator` 真的在里面 → 写 SHA256。
+脚本做了什么：需要时下载官方 PawnIO 安装包并校验 SHA256 → `dotnet clean`（清单嵌在 apphost
+里，不清缓存会沿用旧提权级别）→ `dotnet publish` 单文件 → 体积上限 24 MB（超了说明裁剪失效）→
+确认发布目录没有散落的依赖文件 → grep 二进制确认 `requireAdministrator` 真的在里面 → 写 SHA256。
+
+`PawnIO_setup.exe` 不进仓库（3 MB 的第三方签名安装包没有理由躺在源码树里），由脚本按需下载，
+哈希写死在脚本里；离线构建时拷一份到 `src\LiquidGlassMon\Resources\`，或加 `-SkipDriver` 出包
+（此时程序会提示「驱动未安装」，需要用户自行装驱动）。
 
 ---
 
@@ -136,12 +138,17 @@ UAC 只弹一次，之后温度、功耗、风扇全部可用：
 读 MSR 与 SuperIO 需要一个内核驱动。本项目使用 **PawnIO**（签名驱动，`PawnIO.sys`），
 它不在微软的「易受攻击的驱动程序阻止列表」里，因此在开启内核隔离 / 内存完整性的机器上也能加载。
 
-- **首次使用需要安装 PawnIO**：从 [pawnio.eu](https://pawnio.eu/) 下载安装包，管理员运行一次即可，
-  之后所有读取都由这个驱动完成，不再需要额外操作
+- **驱动随程序一起分发，首次启动自动安装**：官方 `PawnIO_setup.exe`（未改动，哈希在构建时校验）
+  以 `-install -silent` 静默嵌入在单文件里。首次运行时如果发现驱动缺失，程序会在打开传感器层之前
+  自己装好，用户不需要额外下载或点击任何东西；装完即生效，极少数情况下需要重启（面板会写「重启后生效」）
+- 安装包只在需要时解包到 `%TEMP%\LiquidGlassMon\`，驱动本身装进系统的 DriverStore，
+  在「应用和功能」里表现为正常的 `PawnIO` 条目，可随时卸载
+- 不想让它自动安装，或要批量部署，用 `LiquidGlassMon.exe --install-driver [报告路径]`
+  单独执行；退出码 `0` 成功、`3010` 已装但需重启、`1` 失败
 - 早于 v0.2.0 的版本内置的是 **WinRing0x64.sys**。它已被微软列入阻止列表，系统会弹
   「已阻止加载存在安全漏洞的驱动程序」，表现为系统日志 `R0… 服务启动失败：系统资源不足（1450）`，
   面板上 CPU 温度 / 风扇 / 主板温度全部显示「无传感器」，而 GPU 温度照常
-- 可以用 `--selftest` 的 `pawnio : True/False` 一行确认驱动是否就位
+- 可以用 `--selftest` 的 `pawnio` / `driver_bundle` / `driver` 三行确认驱动与内嵌安装包的状态
 
 ---
 
@@ -226,11 +233,12 @@ dotnet publish src\LiquidGlassMon -c Release -r win-x64 -o dist
 ## 项目结构
 
 ```
-├── build.ps1                     一键构建（Clean → publish → 清单与体积校验 → SHA256）
+├── build.ps1                     一键构建（取驱动 → Clean → publish → 清单与体积校验 → SHA256）
 ├── src/LiquidGlassMon/
 │   ├── LiquidGlassMon.csproj     net8.0-windows，单文件裁剪发布参数
 │   ├── app.manifest              requireAdministrator / per-monitor v2 DPI
-│   ├── Program.cs                单实例锁、消息循环、--selftest / --render
+│   ├── Program.cs                单实例锁、消息循环、--selftest / --render / --install-driver
+│   ├── PawnIoInstaller.cs        内嵌的 PawnIO 安装包解包与静默安装
 │   ├── App.cs                    托盘宿主、面板与弹层编排、采样调度
 │   ├── Native.cs                 全部 P/Invoke 与结构体
 │   ├── GlassWindow.cs            逐像素 alpha 分层窗口 + 脏区上传
@@ -244,7 +252,6 @@ dotnet publish src\LiquidGlassMon -c Release -r win-x64 -o dist
 │   ├── Snapshot.cs               一次采样的不可变快照
 │   ├── TrayIcon.cs               托盘图标与原生右键菜单
 │   └── AppSettings.cs            %APPDATA% 配置与开机自启
-├── release/                      随仓库分发的构建产物
 └── docs/                         文档与截图
 ```
 
