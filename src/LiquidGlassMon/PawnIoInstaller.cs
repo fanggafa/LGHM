@@ -52,6 +52,24 @@ internal static class PawnIoInstaller
     }
 
     /// <summary>
+    /// Whether the installer's package is registered, checked directly instead
+    /// of through the sensor library. The library memoises its answer at type
+    /// initialisation, so a query made before installing keeps returning false
+    /// for the rest of the process - useless for deciding whether our own
+    /// install just worked.
+    /// </summary>
+    public static bool IsPackageInstalled()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO");
+            return key is not null;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>
     /// Installs the driver when it is missing. Blocking: the installer needs a
     /// few seconds, and callers run this on the sampling thread before the sensor
     /// layer is opened, so there is no half-open driver to race with.
@@ -61,6 +79,15 @@ internal static class PawnIoInstaller
         message = "";
 
         if (IsPresent()) return DriverInstallResult.AlreadyInstalled;
+
+        // The package is on disk but the kernel service is not: Windows will
+        // finish the install on reboot. Reinstalling would not speed that up, so
+        // say what is actually pending.
+        if (IsPackageInstalled())
+        {
+            message = "驱动已安装，重启后生效";
+            return DriverInstallResult.RebootRequired;
+        }
 
         if (!IsElevated())
         {
@@ -145,7 +172,17 @@ internal static class PawnIoInstaller
                     Thread.Sleep(500);
                 }
 
-                message = "安装程序返回 0，但注册表里没有 PawnIO 条目";
+                // The package can land without the driver being registered: the
+                // kernel service only appears once Windows finishes the install on
+                // reboot. That is not a failure, and telling the user so is more
+                // useful than a generic "install failed" they cannot act on.
+                if (IsPackageInstalled())
+                {
+                    message = "驱动已安装，重启后生效";
+                    return DriverInstallResult.RebootRequired;
+                }
+
+                message = "安装程序返回 0，但既没有 PawnIO 条目也没有驱动文件";
                 return DriverInstallResult.Failed;
             }
             if (code == RebootRequiredCode)

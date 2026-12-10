@@ -36,6 +36,7 @@ internal static class Program
                 File.WriteAllText(report,
                     $"result   : {result}\ndetail   : {detail}\n" +
                     $"present  : {PawnIoInstaller.IsPresent()}\n" +
+                    $"arp      : {PawnIoInstaller.IsPackageInstalled()}\n" +
                     $"bundled  : {PawnIoInstaller.IsBundled}\n");
             }
             catch { }

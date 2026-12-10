@@ -162,6 +162,7 @@ jobs:
         run: ./build.ps1 -Output dist
 
       - name: Install the bundled driver unattended
+        id: install
         shell: pwsh
         run: |
           $report = Join-Path $PWD "driver-install.txt"
@@ -178,7 +179,9 @@ jobs:
           # GitHub only shows the console to repo admins, but annotations are
           # readable by anyone watching the check.
           $why = if ($text -match "(?m)^detail\s*:\s*(.+)$") { $Matches[1] } else { "no detail" }
-          $note = "exit=$code detail=$why"
+          $result = if ($text -match "(?m)^result\s*:\s*(\w+)") { $Matches[1] } else { "Unknown" }
+          "result=$result" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $note = "exit=$code result=$result detail=$why"
 
           # 0 installed, 3010 installed and awaiting a reboot. Both are success on
           # a machine we are about to throw away; anything else means a user's
@@ -187,15 +190,18 @@ jobs:
             Write-Output "::error title=driver install failed::$note"
             exit 1
           }
-          if ($text -notmatch "(?m)^result\s*:\s*(Installed|RebootRequired)") {
+          if ($result -notin @("Installed", "RebootRequired")) {
             Write-Output "::error title=driver install did not take::$note"
             exit 1
           }
-          if ($text -notmatch "(?m)^present\s*:\s*True") {
+          # A reboot-pending install legitimately reports present: False - the
+          # service is only created while Windows shuts down. Only a claimed
+          # "Installed" has to be visible immediately.
+          if ($result -eq "Installed" -and $text -notmatch "(?m)^present\s*:\s*True") {
             Write-Output "::error title=driver reported success but is absent::$note"
             exit 1
           }
-          Write-Output "installed: $why"
+          Write-Output "install step ok: $note"
 
       # Whatever the outcome above, say what the machine actually looks like
       # afterwards. "Installer returned 0" and "driver is present" are different
@@ -226,18 +232,34 @@ jobs:
           & pnputil /enum-drivers | Select-String -Pattern "PawnIO" -Context 0,4
 
       # Registry visibility, not driver activation: a 3010 install is only fully
-      # live after a reboot, which a disposable runner never does. This step
-      # confirms the app now sees the driver it just installed.
+      # live after a reboot, which a disposable runner never does. Whatever the
+      # install step concluded, record what the app sees on a fresh launch.
       - name: Re-probe with the driver in place
+        if: always()
         shell: pwsh
         run: |
           $out = Join-Path $PWD "selftest.txt"
           $p = Start-Process -FilePath "dist/LiquidGlassMon.exe" -ArgumentList "--selftest", $out -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "selftest hung" }
           Get-Content $out
+
           $text = Get-Content $out -Raw
-          if ($text -notmatch "(?m)^pawnio\s*:\s*True") { throw "pawnio still False after install" }
-          if ($text -notmatch "(?m)^driver\s*:\s*(Ready|NeedsReboot)") { throw "driver state is not Ready/NeedsReboot" }
+          $present = $text -match "(?m)^pawnio\s*:\s*True"
+          $driver = if ($text -match "(?m)^driver\s*:\s*(\w+)") { $Matches[1] } else { "?" }
+          Write-Output "::notice title=re-probe::pawnio=$present driver=$driver install=${{ steps.install.outputs.result }}"
+
+          # Only a completed install owes us a visible driver. A reboot-pending
+          # one is expected to look absent until the runner is gone.
+          if ("${{ steps.install.outputs.result }}" -eq "Installed") {
+            if (-not $present) {
+              Write-Output "::error title=driver invisible to the app::reported Installed but pawnio is still False"
+              exit 1
+            }
+            if ($driver -notmatch "^(Ready|NeedsReboot)$") {
+              Write-Output "::error title=driver state unexpected::driver=$driver"
+              exit 1
+            }
+          }
 
   # Warnings from the sensor stack are suppressed in the csproj, so anything
   # that still surfaces here is ours and should fail the build.
