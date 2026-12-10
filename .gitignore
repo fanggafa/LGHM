@@ -13,6 +13,9 @@ dist/
 *.png
 !docs/*.png
 
+# Kernel driver the sensor library drops beside the exe at runtime
+*.sys
+
 # Local artefacts
 *.log
 settings.json
