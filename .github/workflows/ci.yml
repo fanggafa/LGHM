@@ -12,6 +12,10 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # Manual re-run, for the case where an event never reached Actions: a red X
+  # whose logs are gone is otherwise impossible to re-check without inventing a
+  # commit.
+  workflow_dispatch:
 
 permissions:
   contents: read
