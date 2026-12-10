@@ -32,7 +32,7 @@
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
 
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <Product>Liquid Glass 硬件监控</Product>
 
     <!-- CA1416: the TFM is windows-only, the analyzer still flags the P/Invoke
