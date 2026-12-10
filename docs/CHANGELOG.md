@@ -32,6 +32,14 @@
 - README 补「关于 PawnIO 驱动」一节，说明驱动来源、安装方式与该阻止列表问题的表现
 - LICENSE 第三方组件清单更新到 0.9.6，并补充 PawnIO（GPL-2.0 + IOCTL 例外的说明，本项目不分发该驱动）
 
+### 持续集成
+
+- **修复 PR 卡在「Expected — Waiting for status to be reported」无法合入**。
+  `main` 的分支保护规则沿用了旧实现的 `lint` / `sanity` / `test` 三个必需检查项，
+  而重写后的工作流只报 `build` 和 `package`，三个必需检查永远不会出现。
+  现按这三个名字补齐对应任务：`lint` 校验格式、`sanity` 校验清单/版本号/仓库卫生、
+  `test` 构建后实际运行一次 `--selftest`
+
 ## [0.1.0] - 2026-12-11
 
 首个公开版本。

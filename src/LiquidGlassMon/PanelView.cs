@@ -511,7 +511,9 @@ internal sealed class PanelView
         return os;
     }
 
-    private string ShortGpuName()    {        string name = Info.Gpus.Count > 0 ? Info.Gpus[0] : Snap.GpuName;
+    private string ShortGpuName()
+    {
+        string name = Info.Gpus.Count > 0 ? Info.Gpus[0] : Snap.GpuName;
         if (string.IsNullOrEmpty(name)) return "";
         foreach (var prefix in new[] { "AMD Radeon ", "NVIDIA GeForce ", "Intel Arc ", "Intel " })
             if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
