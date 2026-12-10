@@ -86,10 +86,10 @@ internal sealed class LhmReader : IDisposable
                         ReadBoard(hw, s);
                         break;
                     case HardwareType.Memory:
-                        s.RamTemp ??= Sensor(hw, SensorType.Temperature, "memory");
+                        s.RamTemp ??= Temp(hw, "memory");
                         break;
                     case HardwareType.Storage:
-                        s.DiskTemp ??= Sensor(hw, SensorType.Temperature, "temperature");
+                        s.DiskTemp ??= Temp(hw, "temperature");
                         break;
                 }
             }
@@ -107,10 +107,10 @@ internal sealed class LhmReader : IDisposable
     {
         if (string.IsNullOrEmpty(s.CpuName)) s.CpuName = hw.Name;
 
-        s.CpuTemp = Sensor(hw, SensorType.Temperature, "package")
-                    ?? Sensor(hw, SensorType.Temperature, "tctl")
-                    ?? Sensor(hw, SensorType.Temperature, "core average")
-                    ?? MaxSensor(hw, SensorType.Temperature);
+        s.CpuTemp = Temp(hw, "package")
+                    ?? Temp(hw, "tctl")
+                    ?? Temp(hw, "core average")
+                    ?? MaxTemp(hw);
 
         s.CpuPower = Sensor(hw, SensorType.Power, "package")
                      ?? Sensor(hw, SensorType.Power, "cores");
@@ -123,8 +123,8 @@ internal sealed class LhmReader : IDisposable
     {
         if (string.IsNullOrEmpty(s.GpuName)) s.GpuName = hw.Name;
 
-        s.GpuTemp = Sensor(hw, SensorType.Temperature, "gpu core");
-        s.GpuHotspot = Sensor(hw, SensorType.Temperature, "hot spot");
+        s.GpuTemp = Temp(hw, "gpu core");
+        s.GpuHotspot = Temp(hw, "hot spot");
         s.GpuLoad ??= Sensor(hw, SensorType.Load, "gpu core");
         s.GpuClockMhz = Sensor(hw, SensorType.Clock, "gpu core");
         s.GpuMemClockMhz = Sensor(hw, SensorType.Clock, "gpu memory");
@@ -145,16 +145,16 @@ internal sealed class LhmReader : IDisposable
     {
         if (string.IsNullOrEmpty(s.BoardName)) s.BoardName = hw.Name;
 
-        s.BoardTemp = Sensor(hw, SensorType.Temperature, "system")
-                      ?? Sensor(hw, SensorType.Temperature, "motherboard")
-                      ?? Sensor(hw, SensorType.Temperature, "temperature");
+        s.BoardTemp = Temp(hw, "system")
+                      ?? Temp(hw, "motherboard")
+                      ?? Temp(hw, "temperature");
 
         // Fans usually live on the SuperIO sub-hardware.
         foreach (var sub in hw.SubHardware)
         {
-            s.BoardTemp ??= Sensor(sub, SensorType.Temperature, "system")
-                            ?? Sensor(sub, SensorType.Temperature, "temperature")
-                            ?? Sensor(sub, SensorType.Temperature, "motherboard");
+            s.BoardTemp ??= Temp(sub, "system")
+                            ?? Temp(sub, "temperature")
+                            ?? Temp(sub, "motherboard");
 
             s.FanCpu ??= FanNamed(sub, "cpu");
             s.FanCpu ??= FanNamed(sub, "fan #2");
@@ -163,6 +163,22 @@ internal sealed class LhmReader : IDisposable
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /// <summary>
+    /// A temperature reading, treated as absent when it is zero or negative.
+    /// Without the kernel driver the library still lists the sensor but reports
+    /// 0 for it, and painting "0°" is worse than painting "--": it reads as a
+    /// real measurement on a machine that is merely missing a driver.
+    /// Sensors that legitimately sit near zero (an idle NVMe) still report
+    /// positives once the driver is loaded.
+    /// </summary>
+    private static double? Temp(IHardware hw, string contains)
+        => Positive(Sensor(hw, SensorType.Temperature, contains));
+
+    private static double? MaxTemp(IHardware hw) => Positive(MaxSensor(hw, SensorType.Temperature));
+
+    private static double? Positive(double? value)
+        => value is double v && v > 0 ? v : null;
 
     private static double? Sensor(IHardware hw, SensorType type, string contains)
     {

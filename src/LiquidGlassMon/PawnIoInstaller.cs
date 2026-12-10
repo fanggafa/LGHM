@@ -18,6 +18,8 @@ namespace LiquidGlassMon;
 
 internal enum DriverInstallResult
 {
+    /// <summary>No install was attempted, so the value says nothing about the driver.</summary>
+    NotAttempted,
     AlreadyInstalled,
     Installed,
     RebootRequired,

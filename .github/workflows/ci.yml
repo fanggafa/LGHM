@@ -127,15 +127,77 @@ jobs:
 
           Get-Content $out
           $text = Get-Content $out -Raw
-          foreach ($key in @("admin", "sensors_ok", "pawnio", "driver_bundle", "driver")) {
-            if ($text -notmatch "(?m)^$key\s+:") { throw "selftest report is missing '$key'" }
+          # Keys are padded to a fixed width before the colon, and one of them
+          # ("driver_bundle", 13 chars) happens to need no padding at all. Match
+          # optional whitespace rather than at-least-one, or that key looks
+          # missing while sitting in the report.
+          foreach ($key in @("admin", "sensors_ok", "sensors_note", "pawnio", "driver_bundle", "driver")) {
+            if ($text -notmatch "(?m)^$key\s*:") { throw "selftest report is missing '$key'" }
           }
           # A release that cannot install its own driver is a broken release: this
           # is the one line that catches a failed installer download at build time
           # instead of on a user's clean machine.
-          if ($text -notmatch "(?m)^driver_bundle\s+:\s*True") {
+          if ($text -notmatch "(?m)^driver_bundle\s*:\s*True") {
             throw "the PawnIO installer is not embedded in the build"
           }
+
+  # The interactive path installs the driver on first launch. This job proves
+  # that same embedded installer really works unattended, on a machine that has
+  # never seen PawnIO - the one thing --selftest deliberately does not do,
+  # because diagnostics should not provision kernel drivers as a side effect.
+  # Not a required check: it mutates the runner, so a runner-image quirk should
+  # not be able to block a merge.
+  driver:
+    name: driver
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Build the single file
+        shell: pwsh
+        run: ./build.ps1 -Output dist
+
+      - name: Install the bundled driver unattended
+        shell: pwsh
+        run: |
+          $report = Join-Path $PWD "driver-install.txt"
+          $p = Start-Process -FilePath "dist/LiquidGlassMon.exe" `
+               -ArgumentList "--install-driver", $report -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "install-driver hung for 300s" }
+
+          if (-not (Test-Path $report)) { throw "install-driver wrote no report" }
+          Get-Content $report
+
+          $text = Get-Content $report -Raw
+          $code = $p.ExitCode
+          # 0 installed, 3010 installed and awaiting a reboot. Both are success on
+          # a machine we are about to throw away; anything else means a user's
+          # first launch would fail too.
+          if ($code -notin @(0, 3010)) { throw "install-driver exited with $code" }
+          if ($text -notmatch "(?m)^result\s*:\s*(Installed|RebootRequired)") {
+            throw "the installer did not install: $(($text -split "`n")[0])"
+          }
+          if ($text -notmatch "(?m)^present\s*:\s*True") {
+            throw "installer reported success but the driver is still absent"
+          }
+
+      # Registry visibility, not driver activation: a 3010 install is only fully
+      # live after a reboot, which a disposable runner never does. This step
+      # confirms the app now sees the driver it just installed.
+      - name: Re-probe with the driver in place
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD "selftest.txt"
+          $p = Start-Process -FilePath "dist/LiquidGlassMon.exe" -ArgumentList "--selftest", $out -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "selftest hung" }
+          Get-Content $out
+          $text = Get-Content $out -Raw
+          if ($text -notmatch "(?m)^pawnio\s*:\s*True") { throw "pawnio still False after install" }
+          if ($text -notmatch "(?m)^driver\s*:\s*(Ready|NeedsReboot)") { throw "driver state is not Ready/NeedsReboot" }
 
   # Warnings from the sensor stack are suppressed in the csproj, so anything
   # that still surfaces here is ours and should fail the build.

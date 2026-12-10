@@ -43,7 +43,7 @@ internal sealed class Sampler : IDisposable
     public bool PawnIoBundled => PawnIoInstaller.IsBundled;
 
     /// <summary>Outcome of the last install attempt, for --selftest.</summary>
-    public DriverInstallResult DriverResult { get; private set; } = DriverInstallResult.AlreadyInstalled;
+    public DriverInstallResult DriverResult { get; private set; } = DriverInstallResult.NotAttempted;
 
     /// <summary>Human-readable reason when an install attempt failed.</summary>
     public string DriverMessage => _driverMessage;

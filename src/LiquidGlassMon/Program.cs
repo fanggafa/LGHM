@@ -143,7 +143,8 @@ internal static class Program
             sw.Stop();
             sb.AppendLine($"sensors_ms   : {sw.ElapsedMilliseconds}");
             sb.AppendLine($"admin        : {snap.Elevated}");
-            sb.AppendLine($"sensors_ok   : {snap.SensorsReady} ({sampler.LhmFailure ?? "no error"})");
+            sb.AppendLine($"sensors_ok   : {snap.SensorsReady}");
+            sb.AppendLine($"sensors_note : {sampler.LhmFailure ?? "no error"}");
             sb.AppendLine($"pawnio       : {sampler.PawnIoInstalled}");
             sb.AppendLine($"driver_bundle: {sampler.PawnIoBundled}");
             sb.AppendLine($"driver       : {snap.Driver} ({sampler.DriverResult})");

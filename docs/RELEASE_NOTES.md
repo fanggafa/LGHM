@@ -24,8 +24,11 @@ v0.3.0 把官方 `PawnIO_setup.exe` 嵌进单文件里：程序启动时如果�
 
     pawnio       : True
     driver_bundle: True
-    driver       : Ready (AlreadyInstalled)
+    driver       : Ready (NotAttempted)
     cpu_temp     : 33°
+
+`driver` 一行是「当前状态（最近一次安装动作）」。`--selftest` 只做诊断、不安装驱动，
+所以括号里是 `NotAttempted`；正常启动路径里若刚装过会显示 `Installed` 或 `RebootRequired`。
 
 ## 关于那个驱动安装包
 

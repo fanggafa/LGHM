@@ -37,13 +37,14 @@ git commit -m "feat: 简述改动"
 git push -u origin feat/my-feature
 ```
 
-然后在 GitHub 上开 Pull Request，等待 CI 通过。CI 共五个任务：
+然后在 GitHub 上开 Pull Request，等待 CI 通过。CI 共六个任务：
 
 | 任务 | 内容 |
 | --- | --- |
 | `lint` | `dotnet format whitespace --verify-no-changes`，空白格式必须干净 |
 | `sanity` | 清单是否为 `requireAdministrator`、csproj 版本号是否三段式、仓库里有没有误提交的驱动/构建产物、有没有残留旧仓库名 |
-| `test` | Release 构建后真正运行一次 `--selftest`，确认裁剪后的单文件能启动 |
+| `test` | Release 构建后真正运行一次 `--selftest`，确认裁剪后的单文件能启动、内嵌安装包确实在产物里 |
+| `driver` | 在干净 runner 上真正跑一次 `--install-driver`，验证静默安装可用（会装上内核驱动，因此**不是**必需检查） |
 | `build` | `-warnaserror` 构建，并校验 exe 内嵌的清单 |
 | `package` | 发布单文件，体积上限 24 MB，输出 SHA256 并上传产物 |
 
