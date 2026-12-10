@@ -8,6 +8,21 @@
 **具体的升位判定标准见 [VERSIONING.md](VERSIONING.md)**：只有修 bug 升第三位，
 新增功能升第二位，不兼容变更升第一位，纯文档不升版。
 
+## [Unreleased]
+
+### 修复
+
+- GitHub 把仓库许可证识别为 `Other` / `NOASSERTION`，README 的 License 徽章因此显示
+  「not identifiable by github」。原因是 `LICENSE` 在标准 MIT 正文后追加了 38 行第三方组件声明，
+  识别器遇到额外条款即放弃匹配。现在 `LICENSE` 恢复为标准 MIT 原文（21 行），第三方声明移入独立的
+  [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)，许可证义务内容不变
+
+### 文档
+
+- 新增 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)：四个内嵌组件的许可证、PawnIO 的
+  GPL-2.0 + IOCTL 例外适用说明、以及分发修改版时的注意事项
+- README「许可」一节改为指向该文件，并附组件—许可证对照表
+
 ## [0.4.0] - 2026-12-11
 
 > 升第二位：用户可见的新行为（程序自己检查并安装更新），配置与命令行向后兼容。
