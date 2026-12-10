@@ -169,21 +169,33 @@ jobs:
                -ArgumentList "--install-driver", $report -PassThru
           if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "install-driver hung for 300s" }
 
+          $code = $p.ExitCode
           if (-not (Test-Path $report)) { throw "install-driver wrote no report" }
+          $text = Get-Content $report -Raw
           Get-Content $report
 
-          $text = Get-Content $report -Raw
-          $code = $p.ExitCode
+          # One line saying what actually happened beats an opaque exit code 1:
+          # GitHub only shows the console to repo admins, but annotations are
+          # readable by anyone watching the check.
+          $why = if ($text -match "(?m)^detail\s*:\s*(.+)$") { $Matches[1] } else { "no detail" }
+          $note = "exit=$code detail=$why"
+
           # 0 installed, 3010 installed and awaiting a reboot. Both are success on
           # a machine we are about to throw away; anything else means a user's
           # first launch would fail too.
-          if ($code -notin @(0, 3010)) { throw "install-driver exited with $code" }
+          if ($code -notin @(0, 3010)) {
+            Write-Output "::error title=driver install failed::$note"
+            exit 1
+          }
           if ($text -notmatch "(?m)^result\s*:\s*(Installed|RebootRequired)") {
-            throw "the installer did not install: $(($text -split "`n")[0])"
+            Write-Output "::error title=driver install did not take::$note"
+            exit 1
           }
           if ($text -notmatch "(?m)^present\s*:\s*True") {
-            throw "installer reported success but the driver is still absent"
+            Write-Output "::error title=driver reported success but is absent::$note"
+            exit 1
           }
+          Write-Output "installed: $why"
 
       # Registry visibility, not driver activation: a 3010 install is only fully
       # live after a reboot, which a disposable runner never does. This step

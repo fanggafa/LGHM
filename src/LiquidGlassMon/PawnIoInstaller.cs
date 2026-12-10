@@ -89,9 +89,13 @@ internal static class PawnIoInstaller
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                // The installer writes nothing to the console in silent mode;
-                // the exit code is the whole protocol.
                 WorkingDirectory = Path.GetDirectoryName(setup)!,
+                // The installer is usually silent on a success path, but when it
+                // refuses (wrong OS SKU, pending reboot, blocked by policy) the
+                // only explanation it gives is on the console. Capture it, so a
+                // failure report says why instead of just naming an exit code.
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
             };
             psi.ArgumentList.Add("-install");
             psi.ArgumentList.Add("-silent");
@@ -103,6 +107,11 @@ internal static class PawnIoInstaller
                 return DriverInstallResult.Failed;
             }
 
+            // Read both pipes asynchronously: a pipe that fills up blocks the
+            // child, and a synchronous ReadToEnd would swallow the timeout below.
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+            var stderrTask = proc.StandardError.ReadToEndAsync();
+
             // Two minutes is generous for a signed driver install; anything
             // longer means it is stuck on a modal prompt we cannot answer.
             if (!proc.WaitForExit(120_000))
@@ -111,6 +120,9 @@ internal static class PawnIoInstaller
                 message = "安装程序超时未返回";
                 return DriverInstallResult.Failed;
             }
+
+            string stdout = Drain(stdoutTask);
+            string stderr = Drain(stderrTask);
 
             int code = proc.ExitCode;
             if (code == 0 && IsPresent())
@@ -124,7 +136,7 @@ internal static class PawnIoInstaller
                 return DriverInstallResult.RebootRequired;
             }
 
-            message = $"安装程序返回 {code}（0x{code:X}）";
+            message = $"安装程序返回 {code}（0x{code:X}）" + Tail(stdout, stderr);
             return DriverInstallResult.Failed;
         }
         catch (Exception ex)
@@ -135,6 +147,28 @@ internal static class PawnIoInstaller
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /// <summary>
+    /// The child's console text, best effort: a killed process can leave the
+    /// reader hanging on a half-closed pipe, and the diagnosis is not worth a
+    /// hung installer.
+    /// </summary>
+    private static string Drain(System.Threading.Tasks.Task<string> task)
+    {
+        try { return task.Wait(3_000) ? task.Result : ""; }
+        catch { return ""; }
+    }
+
+    /// <summary>Last non-empty lines of the installer's output, for the report.</summary>
+    private static string Tail(string stdout, string stderr)
+    {
+        string text = (stdout + "\n" + stderr).Trim();
+        if (text.Length == 0) return "";
+        string[] lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string tail = string.Join(" | ", lines.TakeLast(3));
+        if (tail.Length > 400) tail = tail[^400..];
+        return "：" + tail;
+    }
 
     /// <summary>
     /// The installer needs its own elevation check rather than borrowing the
