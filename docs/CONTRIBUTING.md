@@ -57,8 +57,16 @@ git push -u origin feat/my-feature
 
 **提权相关改动的验证方式**：`requireAdministrator` 是嵌在 apphost 里的，
 改完 `app.manifest` 必须 `.\build.ps1`（内含 `dotnet clean`），再确认
-`--selftest` 里 `admin=True` 且温度不是 `--`。只 `dotnet publish` 会复用 `obj/`
-缓存的旧 apphost，权限等级被静默忽略。
+`--selftest` 里应看到 `admin=True`、`pawnio=True`，且温度不是 `--`。
+两个容易误判的点：
+
+- **运行 `--selftest` 前先退出正在跑的面板**。SuperIO 芯片（风扇、主板温度）同一时刻只能被
+  一个进程访问，两个进程同时开着会出现 `cpu_fan --`、`board_temp --`，看起来像驱动坏了，
+  其实只是争用
+- 只 `dotnet publish` 会复用 `obj/` 缓存的旧 apphost，权限等级被静默忽略，务必先 `dotnet clean`
+
+PawnIO 驱动不在阻止列表里，但如果机器上根本没装（`pawnio : False`），温度会全部为空 ——
+从 [pawnio.eu](https://pawnio.eu/) 安装一次即可。
 
 ## 提交信息
 

@@ -27,7 +27,7 @@ The single-file release (release/LiquidGlassMon.exe) embeds the following
 components. They are redistributed unmodified and remain under their own
 licenses; the MIT grant above covers this project's source code only.
 
-  LibreHardwareMonitor / LibreHardwareMonitorLib 0.9.4
+  LibreHardwareMonitor / LibreHardwareMonitorLib 0.9.6
     License: MPL-2.0
     https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
 
@@ -38,6 +38,13 @@ licenses; the MIT grant above covers this project's source code only.
   HidSharp 2.1.0 (transitive dependency of LibreHardwareMonitor)
     License: see the license file referenced by the NuGet package
              http://www.zer7.com/files/oss/hidsharp/LICENSE.txt
+
+  PawnIO (kernel driver, NOT bundled - installed separately by the user)
+    License: GPL-2.0 with the IOCTL linking exception
+    https://github.com/namazso/PawnIO
+    This project neither ships nor modifies PawnIO. It talks to it only through
+    the documented device IOCTL interface, via LibreHardwareMonitorLib, which
+    the GPL-2.0 linking exception explicitly permits.
 
 MPL-2.0 is a file-level copyleft license: it applies to the LibreHardwareMonitor
 files themselves, not to this project's source, which only references them as a

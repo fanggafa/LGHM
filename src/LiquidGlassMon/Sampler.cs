@@ -36,6 +36,9 @@ internal sealed class Sampler : IDisposable
     public bool LhmReady => _lhm.Ready;
     public string? LhmFailure => _lhm.Failure;
 
+    /// <summary>Whether the PawnIO kernel driver is present, for --selftest.</summary>
+    public bool PawnIoInstalled => _lhm.PawnIoInstalled;
+
     public static bool IsAdmin
     {
         get
