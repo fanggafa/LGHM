@@ -32,8 +32,8 @@
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
 
-    <Version>0.4.0</Version>
-    <Product>Liquid Glass 硬件监控</Product>
+    <Version>0.5.0</Version>
+    <Product>Liquid Glass Hardware Monitoring</Product>
 
     <!-- CA1416: the TFM is windows-only, the analyzer still flags the P/Invoke
          surface. IL2xxx: every trim warning comes from third-party assemblies

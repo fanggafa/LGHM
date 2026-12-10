@@ -61,6 +61,10 @@ git push -u origin feat/my-feature
 .\dist\LiquidGlassMon.exe --render panel.png panel        # 也可以是 details / processes / settings
 ```
 
+截图时加 `LGM_ELEVATED=1`：`--render` 一般跑在非提权环境里，面板会把温度行画成
+「需管理员权限」并多出一条橙色提示——那是权限状态，不是布局，文档截图不该带它。
+这个变量只影响权限显示，传感器读数仍是真实采样结果。
+
 `--render` 输出的是带 alpha 的帧，检查观感时请先合成到深色背景上，
 否则透明区域会被看图工具显示成白色，误判成"玻璃发白"。
 

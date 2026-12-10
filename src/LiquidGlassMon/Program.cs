@@ -166,6 +166,12 @@ internal static class Program
         var snap = sampler.SelfTestStable();
         var inv = Inventory.Shared;
 
+        // --render runs non-elevated (CI, dev boxes), so the panel would paint
+        // the "未以管理员运行" banner and permission text instead of the layout
+        // users actually see. LGM_ELEVATED=1 hides the permission path only;
+        // sensor values still come from the real sampler.
+        if (Environment.GetEnvironmentVariable("LGM_ELEVATED") == "1") snap.Elevated = true;
+
         float scale = 1f;
         string? envScale = Environment.GetEnvironmentVariable("LGM_SCALE");
         if (!string.IsNullOrEmpty(envScale)) scale = float.Parse(envScale, System.Globalization.CultureInfo.InvariantCulture);
@@ -239,12 +245,12 @@ internal static class Program
             sb.AppendLine($"inventory_ms : {sw.ElapsedMilliseconds}");
             sb.AppendLine($"model        : {inv.Model}");
             sb.AppendLine($"os           : {inv.OsSummary}");
-            sb.AppendLine($"cpu          : {inv.Cpu} | {inv.CpuCores}C/{inv.CpuThreads}T {inv.CpuClock}");
-            sb.AppendLine($"board        : {inv.Board}");
-            sb.AppendLine($"memory       : {inv.Memory}");
+            sb.AppendLine($"cpu          : {inv.Cpu} | {inv.CpuCores}C/{inv.CpuThreads}T {inv.CpuClock} | {inv.CpuTopology}");
+            sb.AppendLine($"board        : {inv.Board} | chipset={inv.Chipset} | bios={inv.BiosVersion}");
+            sb.AppendLine($"memory       : {inv.Memory} | {inv.RamChannels} | part={inv.RamPart}");
             sb.AppendLine($"gpus         : {string.Join(" | ", inv.Gpus)}");
-            sb.AppendLine($"displays     : {string.Join(" | ", inv.Displays)}");
-            sb.AppendLine($"disks        : {string.Join(" | ", inv.Disks)}");
+            sb.AppendLine($"displays     : {string.Join(" | ", inv.Displays)} | {inv.DisplayMode} {inv.DisplaySize}");
+            sb.AppendLine($"disks        : {string.Join(" | ", inv.DiskItems.Select(d => $"{d.Model} {d.SizeGb:0.#}GB {(d.Ssd ? "SSD" : "HDD")}"))}");
             sb.AppendLine($"net          : {string.Join(" | ", inv.Net)}");
             if (Inventory.LastError is not null) sb.AppendLine($"wmi_error    : {Inventory.LastError}");
 
