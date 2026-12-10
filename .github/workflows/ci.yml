@@ -84,8 +84,9 @@ jobs:
           Write-Output "sanity ok"
 
   # Build the real output, then run it once headless. --selftest exercises the
-  # trimmed single file end to end (inventory, WMI, sensor layer) and exits, so
-  # a trimming regression that only shows up at runtime cannot slip through.
+  # trimmed single file end to end (inventory, WMI, sensor layer, embedded
+  # installer) and exits, so a trimming or bundling regression that only shows up
+  # at runtime cannot slip through.
   test:
     name: test
     runs-on: windows-latest
@@ -96,16 +97,17 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Restore
-        run: dotnet restore src/LiquidGlassMon/LiquidGlassMon.csproj
-
-      - name: Build
-        run: dotnet build src/LiquidGlassMon/LiquidGlassMon.csproj -c Release --no-restore
+      # Through build.ps1 rather than plain "dotnet build": the embedded PawnIO
+      # installer only lands in the output if the build fetched it, and testing
+      # the real single file is the whole point of this job.
+      - name: Build the single file
+        shell: pwsh
+        run: ./build.ps1 -Output dist
 
       - name: Run the executable once
         shell: pwsh
         run: |
-          $exe = "src/LiquidGlassMon/bin/Release/net8.0-windows10.0.17763.0/win-x64/LiquidGlassMon.exe"
+          $exe = "dist/LiquidGlassMon.exe"
           $out = Join-Path $PWD "selftest.txt"
 
           # The manifest demands elevation, so a non-elevated runner would fail
