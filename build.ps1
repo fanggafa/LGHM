@@ -35,6 +35,14 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# Resolve the output directory once, up front: "dotnet publish -o" treats a
+# relative path as relative to the caller, while Inno resolves its OutputDir
+# relative to the .iss file. Normalising here means "-Output dist" lands in one
+# place no matter which tool writes the file.
+if (-not [System.IO.Path]::IsPathRooted($Output)) {
+    $Output = Join-Path (Get-Location).Path $Output
+}
+
 # Resolve a dotnet host that actually has an SDK. A machine can have the runtime
 # only, in which case "dotnet publish" fails with "No .NET SDKs were found".
 if (-not $Dotnet) {
@@ -192,9 +200,15 @@ if ($Installer) {
     if (-not (Test-Path $iss)) { throw "installer script missing at $iss" }
     if (-not (Test-Path $icon)) { throw "icon missing at $icon (generate it with --make-icon)" }
 
+    # Inno resolves a relative OutputDir against the .iss file, not the current
+    # directory, so "-Output dist" would drop the setup in installer\dist. Hand
+    # ISCC absolute paths for everything.
+    $outDir = (Resolve-Path -Path $Output).Path
+    $exePath = Join-Path $outDir "LiquidGlassMon.exe"
+
     # One argv entry per define; ISCC strips the quoting the shell added, so a
     # path with spaces arrives intact.
-    & $isccPath "/DAppVersion=$version" "/DSourceExe=$exe" "/DOutDir=$Output" "/DIconFile=$icon" "/Qp" $iss
+    & $isccPath "/DAppVersion=$version" "/DSourceExe=$exePath" "/DOutDir=$outDir" "/DIconFile=$icon" "/Qp" $iss
     if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
     if (-not (Test-Path $setup)) { throw "ISCC produced no setup at $setup" }
 
