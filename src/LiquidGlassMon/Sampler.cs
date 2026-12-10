@@ -91,6 +91,25 @@ internal sealed class Sampler : IDisposable
         return SampleOnce();
     }
 
+    /// <summary>
+    /// Like <see cref="SelfTest"/>, but keeps sampling for a couple of intervals.
+    /// Delta-based metrics (CPU load, network rate, per-process CPU) are zero on
+    /// the very first pass because there is nothing to compare against, and Ping
+    /// resolves asynchronously - exported frames would otherwise show 0.0 KB/s
+    /// and "Ping --".
+    /// </summary>
+    public Snapshot SelfTestStable(int passes = 3, int intervalMs = 900)
+    {
+        _lhm.Open();
+        var snap = SampleOnce();
+        for (int i = 1; i < passes; i++)
+        {
+            Thread.Sleep(intervalMs);
+            snap = SampleOnce();
+        }
+        return snap;
+    }
+
     /// <summary>Duration of the last sampling pass, in ms (diagnostics only).</summary>
     public double LastSampleMs { get; private set; }
 

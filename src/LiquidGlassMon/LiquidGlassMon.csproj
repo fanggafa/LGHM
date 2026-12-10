@@ -14,7 +14,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
 
-    <!-- Single self-contained file: no .NET runtime, no pip, no python.exe. -->
+    <!-- Single self-contained file: no .NET runtime to install, no loose DLLs. -->
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <PublishTrimmed>true</PublishTrimmed>
@@ -32,7 +32,7 @@
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
 
-    <Version>2.0.0</Version>
+    <Version>0.1.0</Version>
     <Product>Liquid Glass 硬件监控</Product>
 
     <!-- CA1416: the TFM is windows-only, the analyzer still flags the P/Invoke
@@ -51,8 +51,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- net8.0 build of the sensor stack that the Python version drove through
-         pythonnet; referencing it natively removes the double runtime. -->
+    <!-- Sensor stack: native net8.0 build, no interop bridge in between. -->
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.4" />
     <PackageReference Include="System.Drawing.Common" Version="8.0.10" />
   </ItemGroup>

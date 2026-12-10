@@ -57,7 +57,9 @@ internal static class Program
     {
         Theme.InitFontFamily();
         using var sampler = new Sampler();
-        var snap = sampler.SelfTest();
+        // Three passes so CPU load, network rate and per-process CPU have a
+        // previous sample, and Ping has had time to answer.
+        var snap = sampler.SelfTestStable();
         var inv = Inventory.Shared;
 
         float scale = 1f;
