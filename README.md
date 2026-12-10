@@ -293,7 +293,13 @@ dotnet publish src\LiquidGlassMon -c Release -r win-x64 -o dist
 
 ## 许可
 
-本项目代码采用 **MIT License**。
+本项目代码采用 **[MIT License](LICENSE)**，全文仅保留标准 MIT 正文，便于 GitHub 正确识别。
 
-依赖的 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
-采用 **MPL-2.0**，经 NuGet 引入并在发布产物中以其原始二进制形式分发。
+发布产物内嵌的第三方组件及其许可证义务，见 **[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)**：
+
+| 组件 | 许可证 |
+| --- | --- |
+| [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) 0.9.6 | MPL-2.0（文件级 copyleft，未修改） |
+| [.NET 8 runtime](https://github.com/dotnet/runtime)、System.Drawing.Common | MIT |
+| [HidSharp](http://www.zer7.com/software/hidsharp) 2.1.0 | 见包内 LICENSE |
+| [PawnIO](https://github.com/namazso/PawnIO) 驱动 / 安装包 | GPL-2.0 + IOCTL 链接例外（仅通过 IOCTL 调用，不链接） |
