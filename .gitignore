@@ -1,39 +1,24 @@
-﻿# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-env/
+﻿# .NET build output
+bin/
+obj/
+*.user
+*.suo
+.vs/
+publish/
 
-# Third-party sensor runtime (downloaded by fetch_deps.py, MPL-2.0)
-lib/
-*.dll
-
-# Bundled installer, fetched at build time
-assets/PawnIO_setup.exe
-
-# PyInstaller output
-build/
+# Keep dist/ ignored locally, but release/ holds the shipped single-file exe.
 dist/
-*.spec
-!LiquidGlassMon.spec
-runtime/
+
+# Screenshots taken during verification; the docs screenshots are tracked.
+*.png
+!docs/*.png
 
 # Local artefacts
 *.log
-*.png
-!docs/*.png
+settings.json
 *.json
-.driver_declined
-
-# OS / editor
 Thumbs.db
 desktop.ini
 .DS_Store
 .vscode/
 .idea/
-
-.pytest_cache/
-.ruff_cache/
-settings.json

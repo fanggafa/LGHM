@@ -1,21 +1,22 @@
 name: Release
 
 # Building and publishing happens only from main, and only when the version in
-# hwmon/__init__.py changes. Merging a PR that bumps the version is therefore
-# the single action that cuts a release.
+# the csproj changes. Merging a PR that bumps <Version> is therefore the single
+# action that cuts a release.
 on:
   push:
     branches: [main]
     paths:
-      - "hwmon/__init__.py"
+      - "src/LiquidGlassMon/LiquidGlassMon.csproj"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 env:
-  # Must match ci.yml and the local toolchain: the bundle embeds this runtime.
-  PYTHON_VERSION: "3.10"
+  DOTNET_VERSION: "8.0.x"
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
 
 jobs:
   version:
@@ -32,7 +33,7 @@ jobs:
       - name: Read version
         id: v
         run: |
-          VERSION=$(grep -oP '__version__\s*=\s*"\K[^"]+' hwmon/__init__.py | head -1)
+          VERSION=$(grep -oP '<Version>\K[^<]+' src/LiquidGlassMon/LiquidGlassMon.csproj | head -1)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Detected version: $VERSION"
           if git rev-parse "v$VERSION" >/dev/null 2>&1; then
@@ -43,46 +44,24 @@ jobs:
             echo "Tag v$VERSION is new."
           fi
 
-  test:
-    name: test
-    needs: version
-    if: needs.version.outputs.is_new == 'true'
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pytest
-      - name: Run tests
-        run: python -m pytest tests -v
-
   build:
     name: build and publish
-    needs: [version, test]
+    needs: [version]
     if: needs.version.outputs.is_new == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-dotnet@v4
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
+          dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pyinstaller
-
+      # Clean is mandatory: the requested execution level is baked into the
+      # apphost, and publish would otherwise reuse the cached asInvoker one.
       - name: Build single-file executable
-        run: python build_release.py
+        run: |
+          dotnet clean src/LiquidGlassMon/LiquidGlassMon.csproj -c Release
+          dotnet publish src/LiquidGlassMon/LiquidGlassMon.csproj -c Release -r win-x64 -o dist
 
       - name: Checksum
         shell: pwsh

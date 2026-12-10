@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.17763.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AssemblyName>LiquidGlassMon</AssemblyName>
+    <RootNamespace>LiquidGlassMon</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+
+    <!-- Single self-contained file: no .NET runtime, no pip, no python.exe. -->
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <!-- Trimming turns built-in COM off by default; System.Management is a COM
+         client, so WMI would fail with "Built-in COM has been disabled". -->
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <!-- Trimming keeps the framework lean; the UI is drawn by GDI+ so no
+         WinForms/WPF assemblies are pulled in at all. -->
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+
+    <Version>2.0.0</Version>
+    <Product>Liquid Glass 硬件监控</Product>
+
+    <!-- CA1416: the TFM is windows-only, the analyzer still flags the P/Invoke
+         surface. IL2xxx: every trim warning comes from LibreHardwareMonitor and
+         HidSharp reflecting over their own types; both are referenced assemblies
+         we cannot annotate, and the app only ever runs on Windows x64. -->
+    <NoWarn>$(NoWarn);CA1416;IL2026;IL2057;IL2062;IL2067;IL2072;IL2075;IL2091;IL2104</NoWarn>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Trimming removes the MTA worker type that System.Management instantiates
+         through reflection, which silently empties every WMI query. Rooting the
+         assembly is the narrow fix; it costs ~150 KB. -->
+    <TrimmerRootAssembly Include="System.Management" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- net8.0 build of the sensor stack that the Python version drove through
+         pythonnet; referencing it natively removes the double runtime. -->
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.4" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.10" />
+  </ItemGroup>
+
+  <!-- LibreHardwareMonitor's net8 build pulls Mono.Posix.NETStandard, which only
+       matters on Linux. Dropping the two helper DLLs keeps the deliverable a
+       single file instead of "exe + 2 stray natives". -->
+  <Target Name="StripPosixHelpers" AfterTargets="Publish">
+    <Delete Files="$(PublishDir)MonoPosixHelper.dll;$(PublishDir)libMonoPosixHelper.dll" />
+  </Target>
+
+</Project>

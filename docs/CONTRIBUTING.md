@@ -12,10 +12,12 @@ main        受保护，只能通过 PR 合入
 `main` 受分支保护规则约束：
 
 - 必须通过 Pull Request 合入，不能直接 push
-- CI 的 `test`、`lint`、`sanity` 三项检查必须全部通过
+- CI 的 `build`、`package` 两项检查必须全部通过
 - 分支需与 main 保持同步
 
 ## 开发流程
+
+**环境要求**：Windows 10/11 x64 + [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
 ```powershell
 # 1. 从最新 main 开分支
@@ -24,8 +26,8 @@ git pull
 git checkout -b feat/my-feature
 
 # 2. 开发并本地验证
-pip install -r requirements.txt pytest
-python -m pytest tests -v
+dotnet build src\LiquidGlassMon -c Release
+.\build.ps1                     # 出单文件并用 --selftest 验证
 
 # 3. 提交
 git add -A
@@ -36,6 +38,27 @@ git push -u origin feat/my-feature
 ```
 
 然后在 GitHub 上开 Pull Request，等待 CI 通过。
+
+## 本地验证
+
+窗口、分层绘制、传感器都依赖真实 Windows 环境，没有单元测试可以替代。
+程序内置两个调试入口：
+
+```powershell
+# 打印权限、传感器读数、硬件清单；用来确认"温度是不是读到了"
+.\dist\LiquidGlassMon.exe --selftest out.txt
+
+# 把指定页面直接渲染成 PNG，不用开窗口截图
+.\dist\LiquidGlassMon.exe --render panel.png panel        # 也可以是 details / processes / settings
+```
+
+`--render` 输出的是带 alpha 的帧，检查观感时请先合成到深色背景上，
+否则透明区域会被看图工具显示成白色，误判成"玻璃发白"。
+
+**提权相关改动的验证方式**：`requireAdministrator` 是嵌在 apphost 里的，
+改完 `app.manifest` 必须 `.\build.ps1`（内含 `dotnet clean`），再确认
+`--selftest` 里 `admin=True` 且温度不是 `--`。只 `dotnet publish` 会复用 `obj/`
+缓存的旧 apphost，权限等级被静默忽略。
 
 ## 提交信息
 
@@ -62,32 +85,23 @@ git push -u origin feat/my-feature
 | --- | --- |
 | 新增 / 修改功能 | [`README.md`](../README.md) 的功能表与用法；`CHANGELOG.md` 对应条目 |
 | 新增设置项 | [`README.md`](../README.md) 的「配置」一节；`RELEASE_NOTES.md` |
-| 改了构建 / 打包方式 | [`README.md`](../README.md) 的「自行打包」；`LiquidGlassMon.spec` 注释 |
+| 改了构建 / 打包方式 | [`README.md`](../README.md) 的「从源码构建」；`build.ps1` 注释 |
+| 改了口令 / 依赖 / 裁剪参数 | `LiquidGlassMon.csproj` 注释；[`README.md`](../README.md) 的「技术要点」 |
 | 改了发版流程 | `CONTRIBUTING.md` 的「发版」；`VERSIONING.md` |
 | 新增传感器 / 数据来源 | [`README.md`](../README.md) 的「监控」表格 |
-| 踩过的坑、非显然的取舍 | 写进相关模块的文档字符串，或 [`README.md`](../README.md) 的「技术要点」补一条 |
+| 踩过的坑、非显然的取舍 | 写进相关模块的注释，或 [`README.md`](../README.md) 的「技术要点」补一条 |
 | 新增已知限制 | [`README.md`](../README.md) 的「已知限制」；`RELEASE_NOTES.md` |
 
 判断标准：**换一个人接手，只看文档能否不踩你已经踩过的坑。** 不能就要补。
 
 PR 检查清单里有一项对应这条，提交前请逐项确认。
 
-## 测试
-
-```powershell
-python -m pytest tests -v
-```
-
-`tests/test_core.py` 只测纯逻辑（格式化、评分、命名、命中测试），
-不触碰 Windows API，因此在任何平台都能跑。
-
-涉及 Win32 的代码（窗口、分层绘制、驱动）需要真机验证，PR 里请附截图。
-
 ## 发版
 
 发版由**版本号变更**触发，不需要手动打 tag：
 
-1. 按 [VERSIONING.md](VERSIONING.md) 的规则确定该升哪一位，修改 `hwmon/__init__.py` 的 `__version__`
+1. 按 [VERSIONING.md](VERSIONING.md) 的规则确定该升哪一位，修改
+   `src/LiquidGlassMon/LiquidGlassMon.csproj` 里的 `<Version>`
 2. 在 `CHANGELOG.md` 添加本次变更
 3. 更新 `RELEASE_NOTES.md` 的标题与内容
 4. 提交 PR
@@ -103,9 +117,8 @@ python -m pytest tests -v
 
 PR 合入 main 后，`Release` 工作流会自动：
 
-- 检测到版本号有变化（对应 tag 不存在）
-- 跑测试
-- 用 PyInstaller 打包单文件 exe
+- 检测到 csproj 里的版本号有变化（对应 tag 不存在）
+- 用 `dotnet publish` 打包单文件 exe
 - 计算 SHA256
 - 创建 GitHub Release 并上传产物
 

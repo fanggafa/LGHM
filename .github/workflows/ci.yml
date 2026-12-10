@@ -1,12 +1,8 @@
 name: CI
 
 # Runs on every pull request and on pushes to main. A PR cannot merge while
-# this fails, because the branch-protection rule requires the "test", "lint"
-# and "sanity" jobs.
-#
-# Everything is pinned to Python 3.10 to match the local build: the PyInstaller
-# bundle carries the interpreter, so a different CI version yields a needlessly
-# larger executable.
+# this fails, because the branch-protection rule requires the "build" and
+# "package" jobs.
 on:
   pull_request:
     branches: [main]
@@ -17,77 +13,81 @@ permissions:
   contents: read
 
 env:
-  PYTHON_VERSION: "3.10"
+  DOTNET_VERSION: "8.0.x"
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
 
 jobs:
-  test:
-    name: test
+  build:
+    name: build
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-dotnet@v4
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
+          dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Install dependencies
+      - name: Restore
+        run: dotnet restore src/LiquidGlassMon/LiquidGlassMon.csproj
+
+      # Warnings from the sensor stack are suppressed in the csproj, so anything
+      # that still surfaces here is ours and should fail the build.
+      - name: Build
+        run: dotnet build src/LiquidGlassMon/LiquidGlassMon.csproj -c Release --no-restore -warnaserror
+
+      - name: Verify the manifest asks for elevation
+        shell: pwsh
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pytest
+          $exe = "src/LiquidGlassMon/bin/Release/net8.0-windows10.0.17763.0/win-x64/LiquidGlassMon.exe"
+          $latin1 = [System.Text.Encoding]::GetEncoding(28591)
+          $raw = $latin1.GetString([System.IO.File]::ReadAllBytes($exe))
+          # Without requireAdministrator the CPU package temperature and the
+          # SuperIO fan readings are unreadable, which is the whole point of
+          # launching elevated.
+          if ($raw -notmatch 'requireAdministrator') {
+            throw "app.manifest lost requireAdministrator"
+          }
+          Write-Output "manifest ok"
 
-      - name: Run tests
-        run: python -m pytest tests -v
-
-      - name: Byte-compile every module
-        run: python -m compileall -q hwmon main.py start.pyw
-
-  lint:
-    name: lint
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-      - name: Install ruff
-        run: pip install ruff
-      # E/F are the pyflakes/pycodestyle errors that catch real bugs.
-      - name: Ruff
-        run: ruff check hwmon tests --select E9,F --output-format=github
-
-  sanity:
-    name: sanity
+  package:
+    name: package
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+
+      - uses: actions/setup-dotnet@v4
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-      - name: Install dependencies
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # Clean first: the requested execution level lives in the apphost, and
+      # publish reuses the cached one from obj/ otherwise.
+      - name: Publish single-file executable
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-      - name: Import every module
+          dotnet clean src/LiquidGlassMon/LiquidGlassMon.csproj -c Release
+          dotnet publish src/LiquidGlassMon/LiquidGlassMon.csproj -c Release -r win-x64 -o dist
+
+      - name: Check size and payload
+        shell: pwsh
         run: |
-          python -c "import hwmon.app, hwmon.panel, hwmon.render, hwmon.sampler"
-          python -c "import hwmon.lhm, hwmon.hardware, hwmon.driver"
-          python -c "import hwmon.details, hwmon.setup_sheet, hwmon.window, hwmon.elevate"
-      - name: Fetch sensor runtime
-        run: python fetch_deps.py
-      - name: Verify sensor bridge loads
-        run: |
-          python -c "
-          import sys; sys.path.insert(0, '.')
-          from hwmon.lhm import LhmSensors
-          s = LhmSensors()
-          ok = s.start()
-          print('LHM started:', ok)
-          # A hosted runner has no GPU, so an empty reading is expected; the
-          # point is that the assemblies load and the API responds.
-          r = s.read()
-          print('keys:', sorted(r.keys()))
-          s.stop()
-          "
+          $exe = "dist/LiquidGlassMon.exe"
+          $bytes = (Get-Item $exe).Length
+          Write-Output ("size: {0:N2} MB" -f ($bytes / 1MB))
+          # A regression here means trimming stopped working - most often a new
+          # package dragged in an untrimmed dependency.
+          if ($bytes -gt 22MB) { throw "single file grew past 22 MB" }
+
+          $extra = Get-ChildItem dist -File | Where-Object { $_.Name -ne "LiquidGlassMon.exe" }
+          if ($extra) { throw "publish emitted loose files: $($extra.Name -join ', ')" }
+
+          $h = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          "$h  LiquidGlassMon.exe" | Out-File -Encoding ascii dist/SHA256SUMS.txt
+
+      - name: Upload build artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiquidGlassMon-single-file
+          path: |
+            dist/LiquidGlassMon.exe
+            dist/SHA256SUMS.txt
+          retention-days: 14

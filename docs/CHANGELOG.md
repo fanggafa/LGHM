@@ -8,6 +8,61 @@
 **具体的升位判定标准见 [VERSIONING.md](VERSIONING.md)**：只有修 bug 升第三位，
 新增功能升第二位，不兼容变更升第一位，纯文档不升版。
 
+## [2.0.0] - 2026-12-11
+
+**用 C# / .NET 8 整体重写，替换 Python + PyInstaller 实现。**
+
+不兼容变更：不再需要 Python 与 PawnIO 驱动安装向导，配置位置从程序目录迁到
+`%APPDATA%`，启动即请求管理员权限。
+
+### 变更
+
+- **冷启动 6.47 s → 0.22 s**（约 29 倍）：Python 版的时间几乎都耗在 import 与
+  pythonnet 的 CLR 初始化上，C# 版直接是原生编译产物
+- **单文件 17.47 MB → 15.91 MB**：不再打包解释器、`pythonnet` 与 Pillow
+- **私有内存 61.7 MB → 36–44 MB**，峰值工作集 91.7 MB → 78–86 MB
+- 分层窗口、玻璃材质、卡片、圆环、图表全部改为 GDI+ 原生绘制，去掉 Pillow 依赖
+- 传感器改由 `LibreHardwareMonitorLib` 0.9.4（NuGet 原生 net8.0 构建）直接引用，
+  删掉 `pythonnet` 桥与 `Assembly.Load(bytes)` 绕过程序集来源检查的逻辑
+- 采样改为 Win32 计数器（`GetSystemTimes` / `GlobalMemoryStatusEx` /
+  `NetworkInterface`），去掉 `psutil` 与 PDH 封装
+
+### 新增
+
+- **Ping 实时延迟**（223.5.5.5，每 5 秒异步 ICMP）
+- **CPU / GPU / 网络迷你折线图**，保留最近 60 个采样点
+- **进程管理弹层**：固定 18 行、表头可排序、单击选中再按「结束」二次确认
+- **硬件详情弹层补充**：EDID 解析真实显示器型号、显存改读 `qwMemorySize`
+  （`AdapterRAM` 是 `uint32`，8 GB 卡会回绕成 4 GB）、Win11 正确识别（build ≥ 22000）
+- `--selftest`（打印权限 / 传感器 / 硬件清单）与 `--render`（把任一页面渲染成 PNG）
+  两个调试入口，便于无 UI 自动化的环境下排查
+
+### 移除
+
+- `PawnIO` 检测与安装向导（`driver.py`、`setup_sheet.py`、`fetch_deps.py`）：
+  驱动由 LibreHardwareMonitor 自带，随提权自动装载
+- 运行期「以管理员重启」（`elevate.py`）：改为清单声明 `requireAdministrator`
+- 硬件健康评分：主观指标，无法解释扣分依据
+
+### 修复
+
+- **改了清单却不生效**：`requireAdministrator` 嵌在 apphost 里，`dotnet publish`
+  复用 `obj/` 缓存的 apphost，导致"改成管理员启动后温度仍为 `--`"。
+  `build.ps1` 现在强制 Clean 并直接校验二进制中的 `level=`
+- **面板比窗口高**：量测与绘制两遍拿到的进程数不同（0 vs 5），内容顶出窗口、
+  压住任务栏。现在固定预留 5 行
+- **玻璃发白、文字发糊**：GDI+ 按 gamma 空间混色，低 alpha 白色覆盖层在深色底上
+  变成 `#636466` 的灰雾。改为把受光写进渐变端点色，不再叠半透明白
+
+### 文档
+
+- `README.md` 按 C# 版重写：构建方式、监控数据来源、权限说明、语言选型依据、
+  旧版模块迁移对照表、技术要点
+- `CONTRIBUTING.md` / `VERSIONING.md` 改为 .NET 工具链与 csproj 版本号
+- 更新 `docs/panel.png`、`docs/details.png`、`docs/processes.png`、
+  `docs/settings_sheet.png`，删除已不存在的驱动安装向导截图
+
+
 ## [1.1.3] - 2026-11-18
 
 ### 修复
