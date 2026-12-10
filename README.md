@@ -4,9 +4,9 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 
 无边框、逐像素透明、真实玻璃质感；CPU / GPU / 内存 / 磁盘 / 网络 / Ping / 温度 / 风扇一目了然。
 
-[![Release](https://img.shields.io/github/v/release/fanggafa/hwmon-glass)](https://github.com/fanggafa/hwmon-glass/releases/latest)
-[![License](https://img.shields.io/github/license/fanggafa/hwmon-glass)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)](https://github.com/fanggafa/hwmon-glass)
+[![Release](https://img.shields.io/github/v/release/fanggafa/liquid-glass)](https://github.com/fanggafa/liquid-glass/releases/latest)
+[![License](https://img.shields.io/github/license/fanggafa/liquid-glass)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)](https://github.com/fanggafa/liquid-glass)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/)
 
 ![面板](docs/panel.png?v=2)
@@ -35,7 +35,7 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 
 ### 方式一：下载即用（推荐）
 
-从 [Releases](https://github.com/fanggafa/hwmon-glass/releases/latest) 下载 **`LiquidGlassMon.exe`**（15.9 MB），双击运行。
+从 [Releases](https://github.com/fanggafa/liquid-glass/releases/latest) 下载 **`LiquidGlassMon.exe`**（15.9 MB），双击运行。
 
 **无需安装 .NET 运行时，无需任何额外组件。** 单文件自包含，首次启动弹一次 UAC 授权。
 
@@ -47,8 +47,8 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 **环境要求**：Windows 10/11 x64 + [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
 ```powershell
-git clone https://github.com/fanggafa/hwmon-glass.git
-cd hwmon-glass\src\LiquidGlassMon
+git clone https://github.com/fanggafa/liquid-glass.git
+cd liquid-glass\src\LiquidGlassMon
 
 dotnet publish -c Release -r win-x64 -o ..\..\dist
 # 产物：dist\LiquidGlassMon.exe

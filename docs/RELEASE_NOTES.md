@@ -3,7 +3,7 @@
 Windows 系统托盘常驻的硬件监控面板，iOS 26 液态玻璃风格。
 **单文件 15.9 MB，双击即用，不需要装 .NET 运行时，也不需要单独装驱动。**
 
-![panel](https://raw.githubusercontent.com/fanggafa/hwmon-glass/main/docs/panel.png?v=2)
+![panel](https://raw.githubusercontent.com/fanggafa/liquid-glass/main/docs/panel.png?v=2)
 
 ---
 
@@ -90,4 +90,4 @@ Get-FileHash LiquidGlassMon.exe -Algorithm SHA256
 
 **许可**：代码 MIT。内置的 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) 为 MPL-2.0。
 
-**变更记录**：见 [CHANGELOG.md](https://github.com/fanggafa/hwmon-glass/blob/main/docs/CHANGELOG.md)
+**变更记录**：见 [CHANGELOG.md](https://github.com/fanggafa/liquid-glass/blob/main/docs/CHANGELOG.md)
