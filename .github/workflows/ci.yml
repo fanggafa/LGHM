@@ -66,9 +66,9 @@ jobs:
           }
 
           $tracked = git ls-files
-          # release/ is the one place a binary is meant to live: it mirrors the
-          # asset attached to the GitHub Release.
-          $bad = $tracked | Where-Object { $_ -match '\.(sys|dll|pdb)$' -or ($_ -match '\.exe$' -and $_ -notmatch '^release/') }
+          # Nothing compiled is committed any more: the executable is published on
+          # the Releases page, where its SHA256 sits next to it.
+          $bad = $tracked | Where-Object { $_ -match '\.(sys|dll|exe|pdb)$' }
           if ($bad) { $failed += "binary artefacts are committed: $($bad -join ', ')" }
 
           $build = $tracked | Where-Object { $_ -match '(^|/)(bin|obj)/' }
@@ -84,8 +84,9 @@ jobs:
           Write-Output "sanity ok"
 
   # Build the real output, then run it once headless. --selftest exercises the
-  # trimmed single file end to end (inventory, WMI, sensor layer) and exits, so
-  # a trimming regression that only shows up at runtime cannot slip through.
+  # trimmed single file end to end (inventory, WMI, sensor layer, embedded
+  # installer) and exits, so a trimming or bundling regression that only shows up
+  # at runtime cannot slip through.
   test:
     name: test
     runs-on: windows-latest
@@ -96,16 +97,17 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Restore
-        run: dotnet restore src/LiquidGlassMon/LiquidGlassMon.csproj
-
-      - name: Build
-        run: dotnet build src/LiquidGlassMon/LiquidGlassMon.csproj -c Release --no-restore
+      # Through build.ps1 rather than plain "dotnet build": the embedded PawnIO
+      # installer only lands in the output if the build fetched it, and testing
+      # the real single file is the whole point of this job.
+      - name: Build the single file
+        shell: pwsh
+        run: ./build.ps1 -Output dist
 
       - name: Run the executable once
         shell: pwsh
         run: |
-          $exe = "src/LiquidGlassMon/bin/Release/net8.0-windows10.0.17763.0/win-x64/LiquidGlassMon.exe"
+          $exe = "dist/LiquidGlassMon.exe"
           $out = Join-Path $PWD "selftest.txt"
 
           # The manifest demands elevation, so a non-elevated runner would fail
@@ -125,8 +127,138 @@ jobs:
 
           Get-Content $out
           $text = Get-Content $out -Raw
-          foreach ($key in @("admin", "sensors_ok", "pawnio")) {
-            if ($text -notmatch "(?m)^$key\s+:") { throw "selftest report is missing '$key'" }
+          # Keys are padded to a fixed width before the colon, and one of them
+          # ("driver_bundle", 13 chars) happens to need no padding at all. Match
+          # optional whitespace rather than at-least-one, or that key looks
+          # missing while sitting in the report.
+          foreach ($key in @("admin", "sensors_ok", "sensors_note", "pawnio", "driver_bundle", "driver")) {
+            if ($text -notmatch "(?m)^$key\s*:") { throw "selftest report is missing '$key'" }
+          }
+          # A release that cannot install its own driver is a broken release: this
+          # is the one line that catches a failed installer download at build time
+          # instead of on a user's clean machine.
+          if ($text -notmatch "(?m)^driver_bundle\s*:\s*True") {
+            throw "the PawnIO installer is not embedded in the build"
+          }
+
+  # The interactive path installs the driver on first launch. This job proves
+  # that same embedded installer really works unattended, on a machine that has
+  # never seen PawnIO - the one thing --selftest deliberately does not do,
+  # because diagnostics should not provision kernel drivers as a side effect.
+  # Not a required check: it mutates the runner, so a runner-image quirk should
+  # not be able to block a merge.
+  driver:
+    name: driver
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Build the single file
+        shell: pwsh
+        run: ./build.ps1 -Output dist
+
+      - name: Install the bundled driver unattended
+        id: install
+        shell: pwsh
+        run: |
+          $report = Join-Path $PWD "driver-install.txt"
+          $p = Start-Process -FilePath "dist/LiquidGlassMon.exe" `
+               -ArgumentList "--install-driver", $report -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "install-driver hung for 300s" }
+
+          $code = $p.ExitCode
+          if (-not (Test-Path $report)) { throw "install-driver wrote no report" }
+          $text = Get-Content $report -Raw
+          Get-Content $report
+
+          # One line saying what actually happened beats an opaque exit code 1:
+          # GitHub only shows the console to repo admins, but annotations are
+          # readable by anyone watching the check.
+          $why = if ($text -match "(?m)^detail\s*:\s*(.+)$") { $Matches[1] } else { "no detail" }
+          $result = if ($text -match "(?m)^result\s*:\s*(\w+)") { $Matches[1] } else { "Unknown" }
+          "result=$result" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          $note = "exit=$code result=$result detail=$why"
+
+          # 0 installed, 3010 installed and awaiting a reboot. Both are success on
+          # a machine we are about to throw away; anything else means a user's
+          # first launch would fail too.
+          if ($code -notin @(0, 3010)) {
+            Write-Output "::error title=driver install failed::$note"
+            exit 1
+          }
+          if ($result -notin @("Installed", "RebootRequired")) {
+            Write-Output "::error title=driver install did not take::$note"
+            exit 1
+          }
+          # A reboot-pending install legitimately reports present: False - the
+          # service is only created while Windows shuts down. Only a claimed
+          # "Installed" has to be visible immediately.
+          if ($result -eq "Installed" -and $text -notmatch "(?m)^present\s*:\s*True") {
+            Write-Output "::error title=driver reported success but is absent::$note"
+            exit 1
+          }
+          Write-Output "install step ok: $note"
+
+      # Whatever the outcome above, say what the machine actually looks like
+      # afterwards. "Installer returned 0" and "driver is present" are different
+      # claims, and this is the only place that can tell them apart.
+      - name: Diagnose driver state
+        if: always()
+        shell: pwsh
+        run: |
+          $facts = @()
+          $facts += "arp=" + (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO")
+          $facts += "dir=" + (Test-Path "C:\Program Files\PawnIO")
+          $facts += "sys=" + (Test-Path "C:\Windows\System32\drivers\PawnIO.sys")
+          $svc = Get-Service -Name "Pawn*" -ErrorAction SilentlyContinue
+          $facts += "svc=" + $(if ($svc) { ($svc | ForEach-Object { "$($_.Name):$($_.Status)" }) -join "," } else { "none" })
+          $arp = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue |
+                   Where-Object { $_.DisplayName -like "*Pawn*" }
+          $names = @($arp | ForEach-Object { $_.DisplayName })
+          $facts += "arp_names=" + $(if ($names.Count) { $names -join "," } else { "none" })
+          $sys = @(Get-ChildItem "C:\Windows\System32\drivers" -Filter "PawnIO*" -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+          $facts += "sys_files=" + $(if ($sys.Count) { $sys -join "," } else { "none" })
+          $pf = @(Get-ChildItem "C:\Program Files\PawnIO" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+          $facts += "pf_files=" + $(if ($pf.Count) { $pf -join "," } else { "none" })
+
+          $line = $facts -join " "
+          Write-Output $line
+          Write-Output "::warning title=driver state::$line"
+          Write-Output "--- pnputil ---"
+          & pnputil /enum-drivers | Select-String -Pattern "PawnIO" -Context 0,4
+
+      # Registry visibility, not driver activation: a 3010 install is only fully
+      # live after a reboot, which a disposable runner never does. Whatever the
+      # install step concluded, record what the app sees on a fresh launch.
+      - name: Re-probe with the driver in place
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD "selftest.txt"
+          $p = Start-Process -FilePath "dist/LiquidGlassMon.exe" -ArgumentList "--selftest", $out -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "selftest hung" }
+          Get-Content $out
+
+          $text = Get-Content $out -Raw
+          $present = $text -match "(?m)^pawnio\s*:\s*True"
+          $driver = if ($text -match "(?m)^driver\s*:\s*(\w+)") { $Matches[1] } else { "?" }
+          Write-Output "::notice title=re-probe::pawnio=$present driver=$driver install=${{ steps.install.outputs.result }}"
+
+          # Only a completed install owes us a visible driver. A reboot-pending
+          # one is expected to look absent until the runner is gone.
+          if ("${{ steps.install.outputs.result }}" -eq "Installed") {
+            if (-not $present) {
+              Write-Output "::error title=driver invisible to the app::reported Installed but pawnio is still False"
+              exit 1
+            }
+            if ($driver -notmatch "^(Ready|NeedsReboot)$") {
+              Write-Output "::error title=driver state unexpected::driver=$driver"
+              exit 1
+            }
           }
 
   # Warnings from the sensor stack are suppressed in the csproj, so anything

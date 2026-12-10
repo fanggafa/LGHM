@@ -23,6 +23,34 @@ internal static class Program
             return;
         }
 
+        // --install-driver [report]: run the embedded PawnIO setup unattended.
+        // Present so a fleet can be provisioned from the same single file without
+        // waiting for a first interactive launch. Exit code doubles as the result:
+        // 0 installed, 3010 installed but a reboot is needed, 1 failed.
+        if (args.Length > 0 && args[0] == "--install-driver")
+        {
+            var result = PawnIoInstaller.Ensure(out string detail);
+            string report = args.Length > 1 ? args[1] : "driver-install.txt";
+            try
+            {
+                File.WriteAllText(report,
+                    $"result   : {result}\ndetail   : {detail}\n" +
+                    $"present  : {PawnIoInstaller.IsPresent()}\n" +
+                    $"arp      : {PawnIoInstaller.IsPackageInstalled()}\n" +
+                    $"bundled  : {PawnIoInstaller.IsBundled}\n");
+            }
+            catch { }
+
+            Environment.Exit(result switch
+            {
+                DriverInstallResult.AlreadyInstalled => 0,
+                DriverInstallResult.Installed => 0,
+                DriverInstallResult.RebootRequired => 3010,
+                _ => 1,
+            });
+            return;
+        }
+
         // --render <png> [panel|details|processes|settings]: paint one frame
         // straight to a file. Lets the layout be reviewed without the layered
         // window (and without a capture step) while iterating on the look.
@@ -116,8 +144,11 @@ internal static class Program
             sw.Stop();
             sb.AppendLine($"sensors_ms   : {sw.ElapsedMilliseconds}");
             sb.AppendLine($"admin        : {snap.Elevated}");
-            sb.AppendLine($"sensors_ok   : {snap.SensorsReady} ({sampler.LhmFailure ?? "no error"})");
+            sb.AppendLine($"sensors_ok   : {snap.SensorsReady}");
+            sb.AppendLine($"sensors_note : {sampler.LhmFailure ?? "no error"}");
             sb.AppendLine($"pawnio       : {sampler.PawnIoInstalled}");
+            sb.AppendLine($"driver_bundle: {sampler.PawnIoBundled}");
+            sb.AppendLine($"driver       : {snap.Driver} ({sampler.DriverResult})");
             sb.AppendLine($"cpu_load     : {Theme.Pct(snap.CpuLoad, 1)}");
             sb.AppendLine($"cpu_temp     : {Theme.Temp(snap.CpuTemp)}");
             sb.AppendLine($"cpu_clock    : {(snap.CpuClockMhz is double c ? $"{c:0} MHz" : "--")}");

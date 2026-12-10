@@ -58,6 +58,12 @@ internal sealed class Snapshot
     public bool Elevated { get; set; }
     public bool SensorsReady { get; set; }
 
+    /// <summary>
+    /// State of the PawnIO kernel driver. Temperatures and fans read as blank
+    /// without it, so the panel names the reason instead of showing "无传感器".
+    /// </summary>
+    public DriverState Driver { get; set; } = DriverState.Unknown;
+
     public List<ProcessRow> Processes { get; set; } = new();
 }
 
@@ -67,4 +73,13 @@ internal sealed class ProcessRow
     public int Pid { get; set; }
     public double MemMb { get; set; }
     public double Cpu { get; set; }
+}
+
+internal enum DriverState
+{
+    Unknown,
+    Ready,
+    Installing,
+    Missing,
+    NeedsReboot,
 }

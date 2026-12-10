@@ -32,7 +32,7 @@
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
 
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>Liquid Glass 硬件监控</Product>
 
     <!-- CA1416: the TFM is windows-only, the analyzer still flags the P/Invoke
@@ -59,6 +59,17 @@
          machine with the blocklist or memory integrity enabled. -->
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <PackageReference Include="System.Drawing.Common" Version="8.0.10" />
+  </ItemGroup>
+
+  <!-- The PawnIO setup binary, embedded so a first run needs no separate driver
+       step: the app extracts it to temp and runs it unattended when the driver is
+       missing. build.ps1 (and therefore CI) downloads the official signed
+       installer and verifies its SHA256 before it lands here, so the file stays
+       out of git and out of the repository's redistribution surface. Conditional
+       on purpose: cloning and building offline still works, the app just reports
+       that the installer is not bundled. -->
+  <ItemGroup Condition="Exists('Resources\PawnIO_setup.exe')">
+    <EmbeddedResource Include="Resources\PawnIO_setup.exe" LogicalName="PawnIO_setup.exe" />
   </ItemGroup>
 
   <!-- LibreHardwareMonitor's net8 build pulls Mono.Posix.NETStandard, which only
