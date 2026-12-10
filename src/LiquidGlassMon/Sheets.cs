@@ -118,25 +118,6 @@ internal abstract class SheetView
         Glass.Text(g, text, f, quiet ? Theme.TextSecondary : Theme.TextPrimary,
             r.X + (r.Width - tw) / 2, r.Y + S(4));
     }
-
-    protected void Chip(Graphics g, ref float x, float y, string text, float maxRight)
-    {
-        var f = Theme.Font(S(10));
-        float tw = Glass.Width(g, text, f);
-        float w = tw + S(16), h = S(21);
-        if (x + w > maxRight) return;
-
-        var rect = new RectangleF(x, y, w, h);
-        using (var p = Glass.RoundRect(rect, h / 2))
-        using (var b = new SolidBrush(Color.FromArgb(30, 255, 255, 255)))
-            g.FillPath(b, p);
-        using (var p = Glass.RoundRect(rect, h / 2))
-        using (var pen = new Pen(Color.FromArgb(60, 255, 255, 255), 1))
-            g.DrawPath(pen, p);
-
-        Glass.Text(g, text, f, Theme.TextSecondary, x + S(8), y + S(4));
-        x += w + S(7);
-    }
 }
 
 // ---------------------------------------------------------------- details
@@ -144,104 +125,194 @@ internal abstract class SheetView
 internal sealed class DetailsSheet : SheetView
 {
     public Snapshot Snap { get; set; } = new();
-    public override int BodyWidth => 520;
+    public override int BodyWidth => 560;
+
+    /// <summary>One hardware item: what it is, the specs under it, and a live value.</summary>
+    private sealed record Entry(string Icon, Color Accent, string Label, string Title,
+                                List<string> Lines, string Live);
 
     protected override int PaintContent(Graphics g, RectangleF body)
     {
         float pad = S(20);
         float x = body.X + pad;
         float w = body.Width - pad * 2;
-        float y = PaintTitle(g, body, "硬件信息", MachineLine());
+        float y = PaintTitle(g, body, "硬件信息", Subtitle());
 
-        // summary chips straight under the title - the inventory sheet is about
-        // what the machine is, not how it scores.
-        var chips = new List<string>();
-        if (!string.IsNullOrEmpty(Info.OsSummary)) chips.Add(Info.OsSummary.Split('·')[0].Trim());
-        if (!string.IsNullOrEmpty(Info.Memory)) chips.Add(Info.Memory.Split('（')[0].Trim());
-        if (Info.Gpus.Count > 0) chips.Add(Short(Info.Gpus[0]));
-        if (Snap.GpuMemTotalMb is double vramMb && vramMb > 0) chips.Add($"显存 {vramMb / 1024:0.#} GB");
-
-        float chipX = x;
-        foreach (var chip in chips) Chip(g, ref chipX, y, chip, x + w);
-        y += S(36);
-
-        foreach (var (label, values) in Rows())
+        // One column. The names on a real machine (TUF GAMING B660M-PLUS WIFI
+        // D4, Predator SSD GM7000 2TB) are the whole point of this sheet, and a
+        // two-column grid truncated exactly those strings.
+        float gap = S(10);
+        foreach (var entry in Entries())
         {
-            if (values.Count == 0) continue;
-            Glass.Hairline(g, x, y, x + w);
-            y += S(9);
-
-            for (int i = 0; i < values.Count; i++)
-            {
-                if (i == 0) Glass.Text(g, label, Theme.Font(S(10.5f)), Theme.TextFaint, x, y + S(2));
-                string v = Theme.Fit(g, values[i], Theme.Font(S(11)), w - S(78));
-                Glass.Text(g, v, Theme.Font(S(11)),
-                    i == 0 ? Theme.TextPrimary : Theme.TextSecondary, x + S(78), y + S(1));
-                y += S(23);
-            }
-            y += S(4);
+            float h = EntryHeight(entry);
+            PaintEntry(g, entry, new RectangleF(x, y, w, h));
+            y += h + gap;
         }
 
-        return (int)(y + pad - body.Y);
+        return (int)(y - gap + pad - body.Y);
     }
 
-    /// <summary>
-    /// "华硕 System Product Name 台式电脑" is what WMI reports for a hand-built
-    /// machine - the board is the only part of that string worth showing.
-    /// </summary>
-    private string MachineLine()
+    private float EntryHeight(Entry e) => S(52) + e.Lines.Count * S(14);
+
+    private void PaintEntry(Graphics g, Entry e, RectangleF r)
     {
-        string model = Info.Model;
-        bool placeholder = string.IsNullOrEmpty(model)
-                           || model.Contains("System Product Name", StringComparison.OrdinalIgnoreCase)
-                           || model.Contains("To Be Filled", StringComparison.OrdinalIgnoreCase);
-        if (!placeholder) return model;
+        using (var p = Glass.RoundRect(r, S(10)))
+        using (var b = new SolidBrush(Color.FromArgb(16, 255, 255, 255)))
+            g.FillPath(b, p);
+        using (var p = Glass.RoundRect(r, S(10)))
+        using (var pen = new Pen(Color.FromArgb(24, 255, 255, 255), 1f))
+            g.DrawPath(pen, p);
 
-        string board = Info.Board;
-        if (string.IsNullOrEmpty(board)) return Snap.BoardName;
-        int sp = board.IndexOf(' ');
-        if (sp > 0 && sp <= 6) board = board[(sp + 1)..];
-        return board;
-    }
+        float padx = S(14);
+        float x = r.X + padx;
+        float innerW = r.Width - padx * 2;
+        float py = r.Y + S(10);
 
-    private string Short(string name)
-    {
-        foreach (var prefix in new[] { "AMD Radeon ", "NVIDIA GeForce ", "Intel Arc ", "Intel " })
-            if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return name[prefix.Length..];
-        return name;
-    }
+        Glass.Icon(g, new RectangleF(x, py + S(1), S(12), S(12)), e.Icon, e.Accent);
+        Glass.Text(g, e.Label, Theme.Font(S(9.5f)), Theme.TextFaint, x + S(18), py);
 
-    private List<(string Label, List<string> Values)> Rows()
-    {
-        var gpus = new List<string>(Info.Gpus);
-        string vram = Snap.GpuMemTotalMb is double mb && mb > 0
-            ? $"{mb / 1024:0.#} GB"
-            : Info.GpuVram;
-        if (!string.IsNullOrEmpty(vram)) gpus.Add("显存 " + vram);
-        if (!string.IsNullOrEmpty(Info.GpuDriver)) gpus.Add("驱动 " + Info.GpuDriver);
-
-        // The core/thread line belongs to the CPU row: a separate 规格 row made
-        // the reader connect two entries to the same part.
-        var cpu = new List<string>();
-        if (!string.IsNullOrEmpty(Info.Cpu)) cpu.Add(Info.Cpu);
-        if (Info.CpuCores > 0)
-            cpu.Add($"{Info.CpuCores} 核 {Info.CpuThreads} 线程" +
-                    (string.IsNullOrEmpty(Info.CpuClock) ? "" : $" · 基准 {Info.CpuClock}"));
-
-        return new()
+        // Live reading on the same row as the label: the sheet stays an
+        // inventory, but a temperature you can see while reading it costs
+        // nothing and answers the next question anyway.
+        if (!string.IsNullOrEmpty(e.Live))
         {
-            ("处理器", cpu),
-            ("主板", Single(Info.Board)),
-            ("内存", Single(Info.Memory)),
-            ("显卡", gpus),
-            ("显示器", Info.Displays),
-            ("硬盘", Info.Disks),
-            ("声卡", Info.Sound),
-            ("网卡", Info.Net),
-        };
+            var lf = Theme.Font(S(10));
+            float lw = Glass.Width(g, e.Live, lf);
+            Glass.Text(g, e.Live, lf, Theme.TextSecondary, r.Right - padx - lw, py + S(0.5f));
+        }
+
+        var titleFont = Theme.Font(S(13), FontStyle.Bold);
+        Glass.Text(g, Theme.Fit(g, e.Title, titleFont, innerW), titleFont, Theme.TextPrimary,
+            x, py + S(15));
+
+        var lineFont = Theme.Font(S(10));
+        float ly = py + S(33);
+        foreach (var line in e.Lines)
+        {
+            Glass.Text(g, Theme.Fit(g, line, lineFont, innerW), lineFont, Theme.TextMuted, x, ly);
+            ly += S(14);
+        }
     }
 
-    private static List<string> Single(string v) => string.IsNullOrEmpty(v) ? new() : new() { v };
+    private string Subtitle()
+    {
+        string kind = string.IsNullOrEmpty(Info.ChassisKind) ? "本机" : Info.ChassisKind;
+        string up = Snap.UptimeHours > 0 ? "已运行 " + Theme.Uptime(Snap.UptimeHours) : "刚刚启动";
+        return $"{kind} · {up}";
+    }
+
+    private List<Entry> Entries()
+    {
+        var list = new List<Entry>();
+
+        // 系统
+        var osLines = new List<string>();
+        if (!string.IsNullOrEmpty(Info.OsBuild))
+            osLines.Add("Build " + Info.OsBuild + (string.IsNullOrEmpty(Info.OsBits) ? "" : " · " + Info.OsBits));
+        list.Add(new Entry("os", Theme.AccentBlue, "系统",
+            string.IsNullOrEmpty(Info.OsText) ? OsName() : Info.OsText, osLines,
+            Updater.RunningVersion is { Length: > 0 } version ? "v" + version : ""));
+
+        // 主板
+        if (!string.IsNullOrEmpty(Info.BoardProduct))
+        {
+            var board = new List<string>();
+            string meta = Join(Info.BoardVendor.Length > 0 ? "厂商 " + Info.BoardVendor : null,
+                               Info.Chipset.Length > 0 ? "芯片组 " + Info.Chipset : null);
+            if (meta.Length > 0) board.Add(meta);
+            if (!string.IsNullOrEmpty(Info.BiosVersion)) board.Add("BIOS " + Info.BiosVersion);
+            list.Add(new Entry("board", Theme.AccentPurple, "主板", Info.BoardProduct, board,
+                Snap.BoardTemp is double bt ? $"{bt:0} °C" : ""));
+        }
+
+        // 处理器
+        if (!string.IsNullOrEmpty(Info.Cpu))
+        {
+            var cpu = new List<string>();
+            if (Info.CpuTopology.Length > 0) cpu.Add(Info.CpuTopology);
+            if (!string.IsNullOrEmpty(Info.CpuClock)) cpu.Add("基准频率 " + Info.CpuClock);
+            list.Add(new Entry("cpu", Theme.AccentCyan, "处理器", Info.Cpu, cpu,
+                Join(Snap.CpuTemp is double ct ? $"{ct:0} °C" : null,
+                     Snap.CpuLoad is double cl ? $"占用 {cl:0}%" : null)));
+        }
+
+        // 显卡
+        if (Info.Gpus.Count > 0)
+        {
+            var gpu = new List<string>();
+            string vram = Snap.GpuMemTotalMb is double mb && mb > 0 ? $"{mb / 1024:0.#} GB" : Info.GpuVram;
+            if (!string.IsNullOrEmpty(vram)) gpu.Add("显存 " + vram);
+            if (!string.IsNullOrEmpty(Info.GpuDriver)) gpu.Add("驱动 " + Info.GpuDriver);
+            list.Add(new Entry("gpu", Theme.AccentOrange, "显卡", Info.Gpus[0], gpu,
+                Join(Snap.GpuTemp is double gt ? $"{gt:0} °C" : null,
+                     Snap.GpuLoad is double gl ? $"占用 {gl:0}%" : null)));
+        }
+
+        // 内存
+        if (Info.RamTotalGb > 0)
+        {
+            string speed = Info.RamSpeedMt > 0 && !string.IsNullOrEmpty(Info.RamType)
+                ? $"{Info.RamType}-{Info.RamSpeedMt}"
+                : Info.RamType;
+            string title = string.Join(" ", new[]
+            {
+                $"{Info.RamTotalGb:0} GB", speed, Info.RamBrand,
+            }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            var ram = new List<string>();
+            string layout = Join(Info.RamCount > 1 ? $"{Info.RamCount} 条" : null,
+                                 Info.RamChannels,
+                                 Info.RamSpeedMt > 0 ? $"{Info.RamSpeedMt} MT/s" : null);
+            if (layout.Length > 0) ram.Add(layout);
+
+            ram.AddRange(Info.RamModules.Take(1));
+            if (Info.RamPart.Length > 0 && ram.Count > 0) ram[^1] += " · " + Info.RamPart;
+            if (ram.Count == 0 && Info.RamCount > 1) ram.Add($"{Info.RamCount} 条");
+            string live = Snap.RamUsedGb is double used && Snap.RamTotalGb is double total && total > 0
+                ? $"{used:0.0} / {total:0.0} GB"
+                : "";
+            list.Add(new Entry("ram", Theme.AccentGreen, "内存", title, ram, live));
+        }
+
+        // 存储
+        if (Info.DiskItems.Count > 0)
+        {
+            double totalGb = Info.DiskItems.Sum(d => d.SizeGb);
+            string title = Info.DiskItems.Count == 1
+                ? $"{Info.DiskItems[0].SizeGb:0.#} GB"
+                : $"{Info.DiskItems.Count} 块 · {totalGb / 1024:0.#} TB";
+            var disks = Info.DiskItems
+                .Take(3)
+                .Select(d => string.Join(" · ", new[]
+                {
+                    d.Model,
+                    d.SizeGb > 0 ? $"{d.SizeGb:0.#} GB" : "",
+                    d.Ssd ? "SSD" : "HDD",
+                }.Where(s => !string.IsNullOrWhiteSpace(s))))
+                .ToList();
+            list.Add(new Entry("disk", Theme.AccentBlue, "存储", title, disks,
+                Snap.DiskFreeGb is double free ? $"{Snap.DiskName} 剩余 {free:0.#} GB" : ""));
+        }
+
+        // 显示器
+        if (Info.Displays.Count > 0)
+        {
+            var detail = new List<string>();
+            string mode = Join(Info.DisplayMode, Info.DisplaySize);
+            if (mode.Length > 0) detail.Add(mode);
+            list.Add(new Entry("display", Theme.AccentTeal, "显示器", Info.Displays[0], detail, ""));
+        }
+
+        // 声卡 / 网卡 deliberately left out: they are onboard devices this tool
+        // never reports on, and they pushed the list past one screen for no
+        // information anyone opens this sheet to read.
+
+        return list;
+    }
+
+    private static string Join(params string?[] parts)
+        => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
+
+    private string OsName() => string.IsNullOrEmpty(Snap.OsName) ? "Windows" : Snap.OsName;
 }
 
 // ---------------------------------------------------------------- processes

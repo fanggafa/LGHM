@@ -252,6 +252,14 @@ internal static class Native
     [DllImport("user32")] public static extern IntPtr CreateIconIndirect(ref ICONINFO info);
     [DllImport("user32")] public static extern bool DestroyIcon(IntPtr icon);
 
+    /// <summary>
+    /// CPU sets carry the hybrid topology (EfficiencyClass, CoreIndex) that
+    /// WMI does not expose at all. Used to split 6P+4E on Alder Lake and later.
+    /// </summary>
+    [DllImport("kernel32", SetLastError = true)]
+    public static extern bool GetSystemCpuSetInformation(IntPtr information, int informationLength,
+        out int returnLength, IntPtr process, int flags);
+
     // ---------------------------------------------------------------- gdi32
 
     [DllImport("gdi32")] public static extern IntPtr CreateCompatibleDC(IntPtr dc);

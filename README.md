@@ -1,6 +1,7 @@
 # Liquid Glass 硬件监控
 
 Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格，C# / .NET 8 实现。
+产品全名 **Liquid Glass Hardware Monitoring**（标识取首字母 **LGHM**）。
 
 无边框、逐像素透明、真实玻璃质感；CPU / GPU / 内存 / 磁盘 / 网络 / Ping / 温度 / 风扇一目了然。
 
@@ -267,6 +268,7 @@ dotnet publish src\LiquidGlassMon -c Release -r win-x64 -o dist
 
 ```
 ├── build.ps1                     一键构建（取驱动 → Clean → publish → 清单与体积校验 → SHA256）
+├── THIRD-PARTY-NOTICES.md        内嵌第三方组件的许可证与义务
 ├── src/LiquidGlassMon/
 │   ├── LiquidGlassMon.csproj     net8.0-windows，单文件裁剪发布参数
 │   ├── app.manifest              requireAdministrator / per-monitor v2 DPI
@@ -278,6 +280,7 @@ dotnet publish src\LiquidGlassMon -c Release -r win-x64 -o dist
 │   ├── GlassWindow.cs            逐像素 alpha 分层窗口 + 脏区上传
 │   ├── Glass.cs                  玻璃材质、卡片、圆环、迷你折线等绘制基元
 │   ├── Theme.cs                  配色、字号、间距、单位换算
+│   ├── Brand.cs                  LGHM 玻璃徽标与字标（矢量绘制）
 │   ├── PanelView.cs              主面板布局、命中测试、提示文案
 │   ├── Sheets.cs                 硬件详情 / 进程管理 / 设置三个弹层
 │   ├── Sampler.cs                采样线程：CPU、内存、磁盘、网络、Ping、进程

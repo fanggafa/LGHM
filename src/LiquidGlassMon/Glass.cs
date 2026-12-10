@@ -303,6 +303,18 @@ internal static class Glass
                 g.DrawRectangle(pen, x + 1, y + 2, s - 2, s - 6);
                 g.DrawLine(pen, x + 4, y + s - 2, x + s - 4, y + s - 2);
                 break;
+            case "os":
+                using (var p = RoundRect(new RectangleF(x + 0.5f, y + 1f, s - 1, s - 2), 2.5f))
+                    g.DrawPath(pen, p);
+                g.DrawLine(pen, x + s * 0.5f, y + 1.5f, x + s * 0.5f, y + s - 1.5f);
+                g.DrawLine(pen, x + 1f, y + s * 0.5f, x + s - 1f, y + s * 0.5f);
+                break;
+            case "display":
+                using (var p = RoundRect(new RectangleF(x + 0.5f, y + 1f, s - 1, s - 4), 2f))
+                    g.DrawPath(pen, p);
+                g.DrawLine(pen, x + s * 0.5f, y + s - 3f, x + s * 0.5f, y + s - 0.6f);
+                g.DrawLine(pen, x + s * 0.28f, y + s - 0.6f, x + s * 0.72f, y + s - 0.6f);
+                break;
         }
     }
 }

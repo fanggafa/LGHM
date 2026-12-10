@@ -93,7 +93,7 @@ internal sealed class PanelView
         float y = body.Y + pad;
 
         y = PaintHeader(g, x, y, w);
-        y = PaintMachineStrip(g, x, y + S(9), w);
+        y = PaintMachineCard(g, x, y + S(9), w);
         y = PaintGauges(g, x, y + S(9), w);
 
         y = PaintCpuBlock(g, x, y + S(11), w);
@@ -110,24 +110,18 @@ internal sealed class PanelView
 
     private float PaintHeader(Graphics g, float x, float y, float w)
     {
-        // Title block instead of the score dial: a rating is not what a monitor
-        // is for, and the dial never sat comfortably against the corner radius.
-        var title = Theme.Font(S(14.5f), FontStyle.Bold);
-        Glass.Text(g, "硬件监控", title, Theme.TextPrimary, x, y + S(3));
+        // The lockup replaces the old "硬件监控" text: the product already has a
+        // name, and a word in 14 px bold was the least distinctive part of the
+        // panel. The clock and the "管理员权限" tag are gone too - the elevation
+        // state is only worth mentioning when it is wrong.
+        Brand.Lockup(g, x, y + S(1), S(32), S(13));
 
-        var sub = Theme.Font(S(9.5f));
-        string uptime = Snap.UptimeHours > 0 ? Theme.Uptime(Snap.UptimeHours) : "--";
-        // "只读传感器" told the user nothing; say why the temperatures are missing
-        // instead, because that is the only reason the mode matters.
-        string line = $"{Snap.Time:HH:mm:ss} · 已运行 {uptime} · " + (Snap.Elevated ? "管理员权限" : "权限不足");
-        Glass.Text(g, Theme.Fit(g, line, sub, w - S(132)), sub, Theme.TextMuted, x, y + S(24));
-
-        float bs = S(26);
-        float by = y + S(9);
+        float bs = S(25);
+        float by = y + S(4);
         float cx = x + w - bs;
         foreach (var (key, glyph) in new[]
                  {
-                     ("close", "close"), ("pin", "pin"), ("gear", "gear"), ("proc", "proc")
+                     ("close", "close"), ("pin", "pin"), ("gear", "gear"), ("proc", "proc"), ("info", "info")
                  })
         {
             Hits[key] = new RectangleF(cx, by, bs, bs);
@@ -135,7 +129,7 @@ internal sealed class PanelView
             cx -= bs + S(5);
         }
 
-        return y + S(46);
+        return y + S(38);
     }
 
     private void PaintButton(Graphics g, float x, float y, float size, string glyph, bool hover)
@@ -171,50 +165,64 @@ internal sealed class PanelView
                 g.DrawRectangle(pen, cx - S(5), cy - S(6), S(10), S(8));
                 g.DrawLine(pen, cx - S(6), cy + S(4), cx + S(6), cy + S(4));
                 break;
+            case "info":
+                g.DrawEllipse(pen, cx - S(6), cy - S(6), S(12), S(12));
+                using (var b = new SolidBrush(color))
+                    g.FillEllipse(b, cx - S(0.9f), cy - S(3.2f), S(1.8f), S(1.8f));
+                g.DrawLine(pen, cx, cy - S(0.4f), cx, cy + S(3.2f));
+                break;
         }
     }
 
-    // ------------------------------------------------------- machine strip
+    // ------------------------------------------------------- machine card
 
-    private float PaintMachineStrip(Graphics g, float x, float y, float w)
+    /// <summary>
+    /// Three facts in a grid: system, board, uptime. Uptime lives here rather
+    /// than in the header because it changes slowly and belongs with the other
+    /// "what is this machine" answers. The whole card opens the inventory.
+    /// </summary>
+    private float PaintMachineCard(Graphics g, float x, float y, float w)
     {
-        float h = S(52);
+        float h = S(90);
         var rect = new RectangleF(x, y, w, h);
-        Glass.Card(g, rect, S(Theme.RadiusCard), Theme.AccentBlue, 214);
+        bool hover = Hover == "info";
+        Glass.Card(g, rect, S(Theme.RadiusCard), Theme.AccentBlue, hover ? 236 : 214);
         Hits["info"] = rect;
 
-        float padx = S(13);
-        // Two columns, not three: the board name and the OS name both need room,
-        // and the uptime reads better in the header.
-        float col1 = (w - padx * 2) * 0.60f;
-        float col2 = (w - padx * 2) - col1;
-        string model = BoardShort();
-        string os = OsShort();
+        float padx = S(14);
+        float inner = w - padx * 2;
 
-        var items = new (string Label, string Value, float Width)[]
+        var lab = Theme.Font(S(9));
+        var val = Theme.Font(S(11));
+
+        string os = string.IsNullOrEmpty(Info.OsText) ? OsShort() : Info.OsText;
+        string uptime = Snap.UptimeHours > 0 ? Theme.Uptime(Snap.UptimeHours) : "--";
+
+        // Two rows instead of three columns: the board name is the longest
+        // string on this card ("TUF GAMING B660M-PLUS WIFI D4") and a third of
+        // the width was never enough for it.
+        Glass.Text(g, "系统", lab, Theme.TextFaint, x + padx, y + S(11));
+        Glass.Text(g, Theme.Fit(g, os, val, inner * 0.68f), val, Theme.TextPrimary, x + padx, y + S(26));
+
+        float labW = Glass.Width(g, "已运行", lab);
+        Glass.Text(g, "已运行", lab, Theme.TextFaint, x + w - padx - labW, y + S(11));
+        float valW = Glass.Width(g, uptime, val);
+        Glass.Text(g, uptime, val, Theme.TextPrimary, x + w - padx - valW, y + S(26));
+
+        Glass.Hairline(g, x + padx, y + S(47), x + w - padx);
+
+        Glass.Text(g, "主板", lab, Theme.TextFaint, x + padx, y + S(56));
+        Glass.Text(g, Theme.Fit(g, BoardShort(), val, inner), val, Theme.TextPrimary, x + padx, y + S(71));
+
+        // Only worth a line when it is wrong: the manifest requests elevation,
+        // so a non-elevated process is the exception, and it is why every
+        // temperature reads "--".
+        if (!Snap.Elevated)
         {
-            ("主板", model, col1),
-            ("系统", os, col2),
-        };
-
-        var lab = Theme.Font(S(9.5f));
-        var val = Theme.Font(S(10.5f));
-
-        float cursor = x + padx;
-        for (int i = 0; i < items.Length; i++)
-        {
-            float cx = cursor;
-            Glass.Text(g, items[i].Label, lab, Theme.TextMuted, cx, y + S(8));
-            string v = Theme.Fit(g, items[i].Value, val, items[i].Width - S(10));
-            Glass.Text(g, v, val, Theme.TextPrimary, cx, y + S(25));
-            cursor += items[i].Width;
+            Glass.Text(g, "未以管理员运行 · 温度与风扇不可读", Theme.Font(S(9.5f)),
+                Theme.AccentOrange, x + S(2), y + h + S(5));
+            return y + h + S(17);
         }
-
-        // chevron hinting that the strip opens the inventory sheet
-        float chx = x + w - S(13), chy = y + h / 2;
-        using var chev = new Pen(Theme.TextSecondary, Math.Max(1, S(1.4f)));
-        g.DrawLine(chev, chx - S(2), chy - S(4), chx + S(2), chy);
-        g.DrawLine(chev, chx + S(2), chy, chx - S(2), chy + S(4));
 
         return y + h;
     }
