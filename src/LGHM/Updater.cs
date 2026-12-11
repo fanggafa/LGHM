@@ -29,7 +29,7 @@ internal enum UpdateState
 
 internal sealed class Updater
 {
-    private const string Feed = "https://api.github.com/repos/fanggafa/liquid-glass/releases/latest";
+    private const string Feed = "https://api.github.com/repos/fanggafa/LGHM/releases/latest";
 
     // 0.7.0 renamed the product. A 0.6.0 build still asks for the old asset name,
     // so the release carries the same binary under both names for one cycle and

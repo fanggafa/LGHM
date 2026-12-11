@@ -78,17 +78,14 @@ jobs:
           $build = $tracked | Where-Object { $_ -match '(^|/)(bin|obj)/' }
           if ($build) { $failed += "build output is committed: $($build -join ', ')" }
 
-          # The product was renamed to LGHM, but the GitHub repository is still
-          # fanggafa/liquid-glass: renaming a repo is a web-setting change, and
-          # GitHub redirects old repository URLs after a rename. Keeping the
-          # real repo name in links therefore works both before and after a
-          # future rename; writing "fanggafa/LGHM" is a 404 until then. Only
-          # genuinely dead names are stale here. The old *asset* name is
-          # deliberately not checked - the release still ships it as an upgrade
-          # alias. Workflow files are excluded because this check quotes the old
-          # names itself.
+          # The repository itself is now fanggafa/LGHM. GitHub redirects the old
+          # fanggafa/liquid-glass URLs, so a stale link still resolves but shows
+          # the wrong name - treat it as stale alongside the two dead names. The
+          # old *asset* name is deliberately not checked: the release still
+          # ships it as an upgrade alias. Workflow files are excluded because
+          # this check quotes the old names itself.
           $text = $tracked | Where-Object { $_ -notmatch '^\.github/' -and $_ -match '\.(md|txt|cs|csproj|ps1|sh|yml|yaml)$' }
-          $stale = Select-String -Path $text -Pattern 'hwmon-glass', 'src/LiquidGlassMon', 'fanggafa/LGHM' -SimpleMatch -ErrorAction SilentlyContinue
+          $stale = Select-String -Path $text -Pattern 'hwmon-glass', 'src/LiquidGlassMon', 'fanggafa/liquid-glass' -SimpleMatch -ErrorAction SilentlyContinue
           if ($stale) { $failed += "stale repository or project name in: $($stale.Path -join ', ')" }
 
           if ($failed) { $failed | ForEach-Object { Write-Output "::error::$_" }; exit 1 }
