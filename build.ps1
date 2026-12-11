@@ -13,10 +13,10 @@
 #   * the size check - a jump means trimming stopped working, usually because a
 #     new dependency dragged in an untrimmed assembly.
 #
-#   .\build.ps1                     # -> dist\LiquidGlassMon.exe + SHA256SUMS.txt
+#   .\build.ps1                     # -> dist\LGHM.exe + SHA256SUMS.txt
 #   .\build.ps1 -SelfTest           # 出包后立刻跑一次 --selftest（需管理员）
 #   .\build.ps1 -Output release     # 刷新仓库里随包分发的那个产物
-#   .\build.ps1 -Installer          # 另外用 Inno Setup 压出 dist\LiquidGlassMon-Setup.exe
+#   .\build.ps1 -Installer          # 另外用 Inno Setup 压出 dist\LGHM-Setup.exe
 param(
     [string]$Configuration = "Release",
     [string]$Output = (Join-Path $PSScriptRoot "dist"),
@@ -81,8 +81,8 @@ function Resolve-Iscc {
     return $null
 }
 
-$project = Join-Path $PSScriptRoot "src\LiquidGlassMon\LiquidGlassMon.csproj"
-$exe = Join-Path $Output "LiquidGlassMon.exe"
+$project = Join-Path $PSScriptRoot "src\LGHM\LGHM.csproj"
+$exe = Join-Path $Output "LGHM.exe"
 
 # ---------------------------------------------------------------- PawnIO setup
 # The app installs the PawnIO kernel driver itself on first run, which only works
@@ -92,7 +92,7 @@ $exe = Join-Path $Output "LiquidGlassMon.exe"
 #
 # 2.2.0 is the current upstream build; 2.1.0 is what LibreHardwareMonitor ships
 # and serves as the fallback when the release CDN is unreachable.
-$driverDir = Join-Path $PSScriptRoot "src\LiquidGlassMon\Resources"
+$driverDir = Join-Path $PSScriptRoot "src\LGHM\Resources"
 $driverFile = Join-Path $driverDir "PawnIO_setup.exe"
 $driverSources = @(
     @{ Url = "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe"
@@ -149,8 +149,16 @@ else {
 $version = (Select-String -Path $project -Pattern '<Version>([^<]+)</Version>').Matches[0].Groups[1].Value
 if (-not $version) { throw "cannot read <Version> from $project" }
 
-# publish cannot overwrite a running executable (locked image).
-Get-Process LiquidGlassMon -ErrorAction SilentlyContinue | Stop-Process -Force
+# publish cannot overwrite a running executable (locked image). Not being able to
+# stop one is a warning, not an error: the copy the user is running usually lives
+# somewhere else (a desktop shortcut, an older install) and does not matter here.
+# The old name is included because an install upgraded from 0.6.0 may still be up.
+foreach ($name in @("LGHM", "LiquidGlassMon")) {
+    Get-Process $name -ErrorAction SilentlyContinue | ForEach-Object {
+        try { $_.Kill() }
+        catch { Write-Warning "cannot stop $name (pid $($_.Id)): $($_.Exception.Message)" }
+    }
+}
 Start-Sleep -Milliseconds 400
 
 & $Dotnet clean $project -c $Configuration -v q --nologo
@@ -167,9 +175,11 @@ if ($sizeMb -gt $MaxMegabytes) {
     throw ("single file grew to {0:N2} MB, over the {1} MB budget - trimming probably regressed" -f $sizeMb, $MaxMegabytes)
 }
 
-# A single-file publish must not scatter dependencies next to the exe. The two
-# other names are this script's own output from a previous run, not the SDK's.
-$allowed = @("LiquidGlassMon.exe", "SHA256SUMS.txt", "LiquidGlassMon-Setup.exe")
+# A single-file publish must not scatter dependencies next to the exe. The other
+# names are this script's own output: current artefacts, the legacy asset alias,
+# and whatever a previous build of a pre-rename checkout left behind.
+$allowed = @("LGHM.exe", "LiquidGlassMon.exe", "SHA256SUMS.txt",
+             "LGHM-Setup.exe", "LiquidGlassMon-Setup.exe")
 $extra = Get-ChildItem $Output -File | Where-Object { $_.Name -notin $allowed }
 if ($extra) { throw "publish emitted loose files: $($extra.Name -join ', ')" }
 
@@ -181,11 +191,19 @@ if ($raw -notmatch 'requireAdministrator') {
 
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
 
+# ---------------------------------------------------------------- legacy alias
+# Every build before 0.7.0 looks for an asset literally named LiquidGlassMon.exe
+# and treats "no such asset" as a broken release. Shipping the same bytes under
+# that name for one cycle is what lets a 0.6.0 install update itself instead of
+# getting stuck forever. Delete this block once 0.6.0 is out of the wild.
+$legacyExe = Join-Path $Output "LiquidGlassMon.exe"
+Copy-Item $exe $legacyExe -Force
+
 # ---------------------------------------------------------------- installer
 # Optional second artefact: the same single file, wrapped in an Inno Setup
 # wizard so users get a directory page, shortcuts and an uninstall entry. Off by
 # default - a plain build (and the CI "package" job) needs no Inno toolchain.
-$setup = Join-Path $Output "LiquidGlassMon-Setup.exe"
+$setup = Join-Path $Output "LGHM-Setup.exe"
 $setupHash = ""
 $setupMb = 0.0
 
@@ -195,8 +213,8 @@ if ($Installer) {
         throw "Inno Setup 6 compiler (ISCC.exe) not found. Install it with 'winget install JRSoftware.InnoSetup', or pass -Iscc <path>."
     }
 
-    $iss = Join-Path $PSScriptRoot "installer\LiquidGlassMon.iss"
-    $icon = Join-Path $PSScriptRoot "src\LiquidGlassMon\Resources\lghm.ico"
+    $iss = Join-Path $PSScriptRoot "installer\LGHM.iss"
+    $icon = Join-Path $PSScriptRoot "src\LGHM\Resources\lghm.ico"
     if (-not (Test-Path $iss)) { throw "installer script missing at $iss" }
     if (-not (Test-Path $icon)) { throw "icon missing at $icon (generate it with --make-icon)" }
 
@@ -204,7 +222,7 @@ if ($Installer) {
     # directory, so "-Output dist" would drop the setup in installer\dist. Hand
     # ISCC absolute paths for everything.
     $outDir = (Resolve-Path -Path $Output).Path
-    $exePath = Join-Path $outDir "LiquidGlassMon.exe"
+    $exePath = Join-Path $outDir "LGHM.exe"
 
     # One argv entry per define; ISCC strips the quoting the shell added, so a
     # path with spaces arrives intact.
@@ -221,10 +239,11 @@ if ($Installer) {
 
 # Hand-written rather than Out-File: that cmdlet always emits CRLF, and the stray
 # \r becomes part of the file name for sha256sum on macOS and Linux.
-# The portable executable stays the first line: the in-app updater matches the
-# entry that ends with "LiquidGlassMon.exe".
-$sums = "$hash  LiquidGlassMon.exe`n"
-if ($setupHash) { $sums += "$setupHash  LiquidGlassMon-Setup.exe`n" }
+# LGHM.exe stays the first line: the in-app updater matches the entry that ends
+# with its own asset name. The legacy alias is listed right after it so a 0.6.0
+# updater finds a hash for the name it knows.
+$sums = "$hash  LGHM.exe`n$hash  LiquidGlassMon.exe`n"
+if ($setupHash) { $sums += "$setupHash  LGHM-Setup.exe`n" }
 [System.IO.File]::WriteAllText((Join-Path $Output "SHA256SUMS.txt"), $sums, [System.Text.Encoding]::ASCII)
 
 Write-Host ("version: {0}" -f $version)
@@ -242,7 +261,7 @@ if ($SelfTest) {
         Write-Warning "--selftest skipped: this shell is not elevated, and the executable demands administrator."
     }
     else {
-        $report = Join-Path $env:TEMP "liquid-glass-selftest.txt"
+        $report = Join-Path $env:TEMP "lghm-selftest.txt"
         $proc = Start-Process -FilePath $exe -ArgumentList "--selftest", $report -PassThru -Wait
         if ($proc.ExitCode -ne 0) { throw "--selftest exited with $($proc.ExitCode)" }
         if (-not (Test-Path $report)) { throw "--selftest produced no report" }

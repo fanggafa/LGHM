@@ -1,7 +1,7 @@
 # 版本与发版规则
 
 本项目遵循[语义化版本 2.0.0](https://semver.org/lang/zh-CN/)，版本号写在
-`src/LiquidGlassMon/LiquidGlassMon.csproj` 的 `<Version>` 属性里。
+`src/LGHM/LGHM.csproj` 的 `<Version>` 属性里。
 
 ## 三位数字各管什么
 
@@ -39,7 +39,7 @@
 
 版本号是唯一的发版开关，改它即发版：
 
-1. 修改 `src/LiquidGlassMon/LiquidGlassMon.csproj` 的 `<Version>`
+1. 修改 `src/LGHM/LGHM.csproj` 的 `<Version>`
 2. 在 `CHANGELOG.md` 顶部添加本版条目，格式：
 
    ```markdown

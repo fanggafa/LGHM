@@ -14,7 +14,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal enum UpdateState
 {
@@ -29,14 +29,20 @@ internal enum UpdateState
 
 internal sealed class Updater
 {
-    private const string Feed = "https://api.github.com/repos/fanggafa/liquid-glass/releases/latest";
-    private const string AssetName = "LiquidGlassMon.exe";
+    private const string Feed = "https://api.github.com/repos/fanggafa/LGHM/releases/latest";
+
+    // 0.7.0 renamed the product. A 0.6.0 build still asks for the old asset name,
+    // so the release carries the same binary under both names for one cycle and
+    // each generation finds the file it expects.
+    private const string AssetName = "LGHM.exe";
+    private const string LegacyAssetName = "LiquidGlassMon.exe";
     private const string SumsName = "SHA256SUMS.txt";
 
     private static readonly HttpClient Http = CreateClient();
 
     private readonly object _gate = new();
     private string _assetUrl = "";
+    private string _assetName = AssetName;
     private string _sumsUrl = "";
     private string _digest = "";
 
@@ -107,16 +113,20 @@ internal sealed class Updater
         var root = doc.RootElement;
 
         string tag = root.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
-        string asset = "", sums = "", digest = "";
+        string asset = "", assetName = AssetName, sums = "", digest = "";
         if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
         {
             foreach (var a in assets.EnumerateArray())
             {
                 string name = a.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
                 string url = a.TryGetProperty("browser_download_url", out var u) ? u.GetString() ?? "" : "";
-                if (name == AssetName)
+                // New name first; the old one only fills in when the new asset is
+                // absent, so a transitional release cannot pick the stale copy.
+                bool wanted = name == AssetName || (name == LegacyAssetName && asset.Length == 0);
+                if (wanted)
                 {
                     asset = url;
+                    assetName = name;
                     // GitHub publishes the asset's own hash; it saves a second
                     // request and cannot drift from the file being served.
                     digest = a.TryGetProperty("digest", out var d) ? d.GetString() ?? "" : "";
@@ -130,6 +140,7 @@ internal sealed class Updater
         {
             Latest = tag;
             _assetUrl = asset;
+            _assetName = assetName;
             _sumsUrl = sums;
             _digest = digest;
 
@@ -213,15 +224,16 @@ internal sealed class Updater
 
     private string DownloadAndVerify()
     {
-        string url, sumsUrl, digest;
+        string url, sumsUrl, digest, assetName;
         lock (_gate)
         {
             url = _assetUrl;
             sumsUrl = _sumsUrl;
             digest = _digest;
+            assetName = _assetName;
         }
 
-        string dir = Path.Combine(Path.GetTempPath(), "LiquidGlassMon-update");
+        string dir = Path.Combine(Path.GetTempPath(), "LGHM-update");
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, AssetName);
 
@@ -253,7 +265,7 @@ internal sealed class Updater
         string expected = digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
             ? digest[7..]
             : digest;
-        if (expected.Length == 0) expected = FetchSumsHash(sumsUrl);
+        if (expected.Length == 0) expected = FetchSumsHash(sumsUrl, assetName);
         if (expected.Length == 0)
             throw new InvalidOperationException("发布页没有提供校验和，已放弃更新");
 
@@ -267,7 +279,7 @@ internal sealed class Updater
         return path;
     }
 
-    private string FetchSumsHash(string sumsUrl)
+    private string FetchSumsHash(string sumsUrl, string assetName)
     {
         if (sumsUrl.Length == 0) return "";
         using var res = Http.SendAsync(new HttpRequestMessage(HttpMethod.Get, sumsUrl)).GetAwaiter().GetResult();
@@ -278,7 +290,7 @@ internal sealed class Updater
         foreach (string line in text.Split('\n'))
         {
             string trimmed = line.Trim('\r', ' ');
-            if (!trimmed.EndsWith(AssetName, StringComparison.Ordinal)) continue;
+            if (!trimmed.EndsWith(assetName, StringComparison.Ordinal)) continue;
             int cut = trimmed.IndexOf(' ');
             if (cut > 0) return trimmed[..cut];
         }
@@ -303,7 +315,7 @@ internal sealed class Updater
         // Stage beside the target first: a copy across volumes can fail with a
         // sharing violation at the worst possible moment, a same-directory move
         // cannot.
-        string staged = Path.Combine(dir, "LiquidGlassMon.update.exe");
+        string staged = Path.Combine(dir, "LGHM.update.exe");
         string backup = target + ".old";
 
         File.Copy(downloaded, staged, overwrite: true);
@@ -381,14 +393,18 @@ internal sealed class Updater
         string? exe = Environment.ProcessPath;
         if (string.IsNullOrEmpty(exe)) return;
         TryDelete(exe + ".old");
-        TryDelete(Path.Combine(Path.GetDirectoryName(exe) ?? "", "LiquidGlassMon.update.exe"));
+        string dir = Path.GetDirectoryName(exe) ?? "";
+        TryDelete(Path.Combine(dir, "LGHM.update.exe"));
+        // A 0.6.0 build staged under the old name; it is unlocked now, so this is
+        // the only chance to take it out.
+        TryDelete(Path.Combine(dir, "LiquidGlassMon.update.exe"));
     }
 
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd(
-            "LiquidGlassMon/" + Text(Trim(typeof(Updater).Assembly.GetName().Version)));
+            "LGHM/" + Text(Trim(typeof(Updater).Assembly.GetName().Version)));
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
     }

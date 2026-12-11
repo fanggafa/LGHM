@@ -39,10 +39,10 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Restore
-        run: dotnet restore src/LiquidGlassMon/LiquidGlassMon.csproj
+        run: dotnet restore src/LGHM/LGHM.csproj
 
       - name: Check formatting
-        run: dotnet format whitespace src/LiquidGlassMon/LiquidGlassMon.csproj --no-restore --verify-no-changes
+        run: dotnet format whitespace src/LGHM/LGHM.csproj --no-restore --verify-no-changes
 
   # Cheap invariants that must never regress, checked without building:
   # elevation in the manifest, a semver in the csproj, no driver binaries or
@@ -58,13 +58,13 @@ jobs:
         run: |
           $failed = @()
 
-          $manifest = Get-Content src/LiquidGlassMon/app.manifest -Raw
+          $manifest = Get-Content src/LGHM/app.manifest -Raw
           # CPU package temperature and SuperIO fans need MSR / SMBus access.
           if ($manifest -notmatch 'level="requireAdministrator"') {
             $failed += "app.manifest no longer requests requireAdministrator"
           }
 
-          $csproj = Get-Content src/LiquidGlassMon/LiquidGlassMon.csproj -Raw
+          $csproj = Get-Content src/LGHM/LGHM.csproj -Raw
           if ($csproj -notmatch '<Version>\d+\.\d+\.\d+</Version>') {
             $failed += "csproj <Version> is missing or not three-part semver"
           }
@@ -78,11 +78,14 @@ jobs:
           $build = $tracked | Where-Object { $_ -match '(^|/)(bin|obj)/' }
           if ($build) { $failed += "build output is committed: $($build -join ', ')" }
 
-          # The rename to liquid-glass must not leave old URLs behind. Workflow
-          # files are excluded because this check quotes the old name itself.
+          # Two renames have happened: hwmon-glass -> liquid-glass, then
+          # liquid-glass -> LGHM. A stale URL or project path in a doc or a script
+          # is a 404 waiting to happen. The old *asset* name is deliberately not
+          # checked - the release still ships it as an upgrade alias. Workflow
+          # files are excluded because this check quotes the old names itself.
           $text = $tracked | Where-Object { $_ -notmatch '^\.github/' -and $_ -match '\.(md|txt|cs|csproj|ps1|sh|yml|yaml)$' }
-          $stale = Select-String -Path $text -Pattern 'hwmon-glass' -SimpleMatch -ErrorAction SilentlyContinue
-          if ($stale) { $failed += "stale repository name in: $($stale.Path -join ', ')" }
+          $stale = Select-String -Path $text -Pattern 'hwmon-glass', 'fanggafa/liquid-glass', 'src/LiquidGlassMon' -SimpleMatch -ErrorAction SilentlyContinue
+          if ($stale) { $failed += "stale repository or project name in: $($stale.Path -join ', ')" }
 
           if ($failed) { $failed | ForEach-Object { Write-Output "::error::$_" }; exit 1 }
           Write-Output "sanity ok"
@@ -111,7 +114,7 @@ jobs:
       - name: Run the executable once
         shell: pwsh
         run: |
-          $exe = "dist/LiquidGlassMon.exe"
+          $exe = "dist/LGHM.exe"
           $out = Join-Path $PWD "selftest.txt"
 
           # The manifest demands elevation, so a non-elevated runner would fail
@@ -170,7 +173,7 @@ jobs:
         shell: pwsh
         run: |
           $report = Join-Path $PWD "driver-install.txt"
-          $p = Start-Process -FilePath "dist/LiquidGlassMon.exe" `
+          $p = Start-Process -FilePath "dist/LGHM.exe" `
                -ArgumentList "--install-driver", $report -PassThru
           if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "install-driver hung for 300s" }
 
@@ -242,7 +245,7 @@ jobs:
         shell: pwsh
         run: |
           $out = Join-Path $PWD "selftest.txt"
-          $p = Start-Process -FilePath "dist/LiquidGlassMon.exe" -ArgumentList "--selftest", $out -PassThru
+          $p = Start-Process -FilePath "dist/LGHM.exe" -ArgumentList "--selftest", $out -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "selftest hung" }
           Get-Content $out
 
@@ -277,15 +280,15 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Restore
-        run: dotnet restore src/LiquidGlassMon/LiquidGlassMon.csproj
+        run: dotnet restore src/LGHM/LGHM.csproj
 
       - name: Build
-        run: dotnet build src/LiquidGlassMon/LiquidGlassMon.csproj -c Release --no-restore -warnaserror
+        run: dotnet build src/LGHM/LGHM.csproj -c Release --no-restore -warnaserror
 
       - name: Verify the manifest asks for elevation
         shell: pwsh
         run: |
-          $exe = "src/LiquidGlassMon/bin/Release/net8.0-windows10.0.17763.0/win-x64/LiquidGlassMon.exe"
+          $exe = "src/LGHM/bin/Release/net8.0-windows10.0.17763.0/win-x64/LGHM.exe"
           $latin1 = [System.Text.Encoding]::GetEncoding(28591)
           $raw = $latin1.GetString([System.IO.File]::ReadAllBytes($exe))
           # Without requireAdministrator the CPU package temperature and the
@@ -316,9 +319,9 @@ jobs:
       - name: Upload build artefact
         uses: actions/upload-artifact@v4
         with:
-          name: LiquidGlassMon-single-file
+          name: LGHM-single-file
           path: |
-            dist/LiquidGlassMon.exe
+            dist/LGHM.exe
             dist/SHA256SUMS.txt
           retention-days: 14
 
@@ -361,10 +364,10 @@ jobs:
       - name: Install into a custom directory, then uninstall
         shell: pwsh
         run: |
-          $version = (Select-String -Path src/LiquidGlassMon/LiquidGlassMon.csproj `
+          $version = (Select-String -Path src/LGHM/LGHM.csproj `
                       -Pattern '<Version>([^<]+)</Version>').Matches[0].Groups[1].Value
           $dir = Join-Path $env:TEMP "LGHM installer test"
-          $setup = "dist\LiquidGlassMon-Setup.exe"
+          $setup = "dist\LGHM-Setup.exe"
 
           # /DIR is the same value the directory page writes, and a path with a
           # space is where an unquoted argument would break.
@@ -372,7 +375,7 @@ jobs:
                -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=`"$dir`""
           if ($p.ExitCode -ne 0) { throw "silent install exited with $($p.ExitCode)" }
 
-          foreach ($file in @("LiquidGlassMon.exe", "unins000.exe", "LICENSE.txt", "THIRD-PARTY-NOTICES.md")) {
+          foreach ($file in @("LGHM.exe", "unins000.exe", "LICENSE.txt", "THIRD-PARTY-NOTICES.md")) {
             if (-not (Test-Path (Join-Path $dir $file))) {
               Write-Output "::error title=installer payload::missing $file in the chosen directory"
               exit 1
@@ -384,8 +387,8 @@ jobs:
           # under %ProgramData%. The first run of this job only looked at
           # %APPDATA% and failed a perfectly good install.
           $lnks = @(
-            (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Liquid Glass Hardware Monitoring.lnk"),
-            (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Liquid Glass Hardware Monitoring.lnk")
+            (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\LGHM.lnk"),
+            (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\LGHM.lnk")
           )
           if (-not ($lnks | Where-Object { Test-Path $_ })) {
             # Print what the two start menus actually contain: "shortcut
@@ -393,7 +396,7 @@ jobs:
             $seen = @(
               Get-ChildItem (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs"),
                             (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs") `
-                            -Filter "Liquid*" -Recurse -ErrorAction SilentlyContinue |
+                            -Filter "LGHM*" -Recurse -ErrorAction SilentlyContinue |
                 ForEach-Object { $_.FullName }
             )
             Write-Output "::error title=installer shortcut::no shortcut at the expected paths. Found: $($seen -join ' | ')"
@@ -404,7 +407,9 @@ jobs:
             Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
                              "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*" `
                              -ErrorAction SilentlyContinue |
-              Where-Object { $_.DisplayName -eq "Liquid Glass Hardware Monitoring" }
+              # Inno appends "(当前用户)" when PrivilegesRequired=lowest, so match
+              # the prefix; an exact compare only works on an elevated install.
+              Where-Object { $_.DisplayName -like "LGHM*" }
           )
           if (-not $arp) {
             Write-Output "::error title=installer registration::no uninstall entry for the product name"

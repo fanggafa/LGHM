@@ -8,6 +8,29 @@
 **具体的升位判定标准见 [VERSIONING.md](VERSIONING.md)**：只有修 bug 升第三位，
 新增功能升第二位，不兼容变更升第一位，纯文档不升版。
 
+## [0.7.0] - 2026-12-11
+
+> 升第二位：项目名统一为 **LGHM**。旧配置自动迁移、旧产物名保留过渡别名、命令行参数不变，
+> 因此不构成「旧用法失效」，不升主版本。
+
+### 变更
+
+- **项目名改为 LGHM**：可执行文件 `LiquidGlassMon.exe` → `LGHM.exe`，命名空间、工程目录与
+  工程文件 `LiquidGlassMon` → `LGHM`，安装包 `LGHM-Setup.exe`，默认安装目录 `{autopf}\LGHM`。
+  全称 **Liquid Glass Hardware Monitoring** 保留在安装包描述字段与 README 首段
+- **设置与自启迁移**：首次启动把 `%APPDATA%\LiquidGlassMon\settings.json` 复制到
+  `%APPDATA%\LGHM\`（旧目录原样保留），自启项从 `Run\LiquidGlassMon` 改写为指向当前程序路径的
+  `Run\LGHM` 并删除旧值。卸载时若选择删除设置，两个目录一并清理
+- **安装包原地升级**：`AppId` 保持不变，0.6.0 升级不会产生第二个卸载项；`[InstallDelete]`
+  顺手清掉 0.6.0 按全称命名的开始菜单与桌面快捷方式。升级前的旧进程 `LiquidGlassMon.exe`
+  也会被 taskkill，否则它会一直占着 `{app}` 目录
+- **过渡别名**：Release 继续附带 `LiquidGlassMon.exe`（与 `LGHM.exe` 同字节），因为 0.6.0 的
+  更新器只认这个文件名；新更新器两个名字都认，优先 `LGHM.exe`
+- **界面**：面板头部字标改为 **LGHM**，徽标瓦片不再重复写四个字母（否则瓦片 LGHM 与字标 LGHM
+  连读两次）；exe 图标仍保留字母，保证 32 px 下还有辨识度。托盘提示与窗口标题统一为 LGHM
+- **CI**：`sanity` 任务新增陈旧仓库名/工程路径检查；`installer` 任务同步校验 `LGHM.lnk` 与
+  卸载项 `DisplayName=LGHM`
+
 ## [0.6.0] - 2026-12-11
 
 > 升第二位：新增安装包这一交付形态（用户可见的新流程），程序行为与命令行开关不变。

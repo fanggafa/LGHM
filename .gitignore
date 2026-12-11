@@ -19,7 +19,7 @@ release/
 *.sys
 
 # The PawnIO setup binary is fetched by build.ps1 and embedded; never committed.
-src/LiquidGlassMon/Resources/*.exe
+src/LGHM/Resources/*.exe
 
 # Local artefacts
 *.log

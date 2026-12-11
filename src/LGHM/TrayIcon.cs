@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal sealed class TrayIcon : IDisposable
 {
@@ -13,7 +13,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly GlassWindow _host;
     private IntPtr _icon;
     private bool _added;
-    private string _tip = "Liquid Glass 硬件监控";
+    private string _tip = "LGHM";
 
     public Func<IReadOnlyList<(string Text, Action? Action)>>? MenuBuilder { get; set; }
 

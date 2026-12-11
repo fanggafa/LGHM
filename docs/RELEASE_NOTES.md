@@ -1,64 +1,51 @@
-# Liquid Glass Hardware Monitoring v0.6.0
+# LGHM v0.7.0
 
-> **这次多了一个真正的安装包：可以选安装目录了。**
+> **项目名统一为 LGHM。** 全称仍是 **Liquid Glass Hardware Monitoring**。
 
-![panel](https://raw.githubusercontent.com/fanggafa/liquid-glass/main/docs/panel.png?v=4)
+![panel](https://raw.githubusercontent.com/fanggafa/LGHM/main/docs/panel.png?v=5)
 
-之前只有一个 22 MB 的可执行文件，下载、双击、就跑——**没有"安装"这一步，所以也没有地方选目录**。
-0.6.0 补上了这个缺口，同时把图标和标识按产品全称理顺了。
+## 为什么改
 
-## 安装包：标准向导，目录随便选
+「Liquid Glass Hardware Monitoring」写全了有 30 个字符，装到 Program Files 里是一条很长的
+目录名，托盘提示和任务管理器里也挤不下。缩写成 **LGHM**（Logo 上的四个字母）之后，
+程序名、目录名、进程名、配置目录全部对齐到同一个词，看哪儿都是同一个东西。
 
-从 Releases 下载 **`LiquidGlassMon-Setup.exe`**（约 11 MB，比便携版小一半）：
+全称没有丢：它留在安装包的描述字段、README 首段和本页标题里，用来解释 LGHM 是什么。
 
-1. 许可协议（MIT）
-2. **选择安装目录** —— 默认 `C:\Program Files\Liquid Glass Hardware Monitoring`，
-   点「浏览」可以装到 D 盘、移动硬盘或任何你想要的目录
-3. 是否创建桌面快捷方式（开始菜单快捷方式总会建）
-4. 完成后可直接「立即运行」
+| | 0.6.0 | 0.7.0 |
+| --- | --- | --- |
+| 可执行文件 | `LiquidGlassMon.exe` | **`LGHM.exe`** |
+| 安装包 | `LiquidGlassMon-Setup.exe` | **`LGHM-Setup.exe`** |
+| 默认安装目录 | `C:\Program Files\Liquid Glass Hardware Monitoring` | **`C:\Program Files\LGHM`** |
+| 配置目录 | `%APPDATA%\LiquidGlassMon` | **`%APPDATA%\LGHM`** |
+| 工程 / 命名空间 | `src\LiquidGlassMon` | **`src\LGHM`** |
 
-装完在 **设置 → 应用** 里能看到卸载项，图标、版本号、发行方都齐全；卸载时会单独问一句
-**要不要删掉本地设置**（`%APPDATA%\LiquidGlassMon`），默认保留，重装后配置还在。
+## 升级会不会丢东西
 
-安装过程会先结束正在运行的旧实例——Windows 允许给运行中的 exe 改名，但不允许删除，
-不先收掉旧进程的话，覆盖安装会在最后一步报「文件正在使用」。
+不会。三条路都接上了：
 
-`LiquidGlassMon.exe`（便携版）继续提供，内容和安装包里的是同一个文件：放 U 盘、绿色部署、
-不想留任何注册表痕迹的人用它。**两种方式的自动更新都能用**，装到 `Program Files` 也行，
-因为程序本身就以管理员权限运行。
+- **设置自动迁移**：首次启动发现旧的 `%APPDATA%\LiquidGlassMon\settings.json` 就复制一份到
+  `%APPDATA%\LGHM\`，旧目录原样留着（不删用户的东西）。开机自启项也会改写指向新程序并清掉旧值，
+  所以不会出现「自启了但找不到文件」
+- **安装包原地升级**：`AppId` 没有改，从 0.6.0 升上来沿用原来的安装目录，不会在「设置 → 应用」
+  里多出第二个条目。0.6.0 按全称命名的开始菜单快捷方式会被替换，不会留下点不开的链接
+- **自动更新仍然可用**：Release 同时附带 `LiquidGlassMon.exe`（和 `LGHM.exe` 是同一份字节），
+  因为 0.6.0 的更新器只认这个文件名。还停在旧版本的机器照样能一键升上来
 
-## 图标：不再是 .NET 的默认图标
+一个已知的小别扭：从 0.4.0 一路自动更新上来的机器，磁盘上的文件可能仍叫 `LiquidGlassMon.exe`
+（更新器只替换内容、不改文件名），功能完全正常。想把名字统一的话，删掉它、装一次安装包就行。
 
-之前 exe 没有图标，快捷方式是通用空白图标。现在图标由面板左上角那个徽标**同一份绘制代码**
-生成（16 到 256 共九个尺寸）：蓝色玻璃瓦片 + `LGHM`，Explorer、开始菜单、安装向导、任务栏
-看到的是同一个。16/24 px 会自动省掉字母只留瓦片，因为那个尺寸下四个字母只会糊成一团灰。
+## 界面
 
-## 标识：单行 LGHM，字标用全称
+面板头部的字标现在是 **LGHM**，旁边那块玻璃瓦片**去掉了字母**。之前瓦片写着 LGHM、
+字标也是 LGHM，四个字母连读两遍，像渲染重复了。图标（Explorer、快捷方式、安装向导）仍保留
+字母——那里没有文字可读，一块纯渐变方块在 32 px 下认不出是谁。
 
-- 原来 2×2 的 `LG` / `HM` 是各自按自身宽度居中的，两行左右边缘对不齐，看着歪。现在四个字母
-  排成一行、共用同一个间距，整块按实测宽度居中
-- 字标改成产品全称 `Liquid Glass Hardware Monitoring`，并且统一为白色——之前只有 `Glass`
-  一个词是青色的，名字变长之后那个高亮显得没有道理
-- 面板放不下时按 0.5 px 步进缩字号，宁可小一点也不截断名称
+## 安装
 
-## 校验
+- **安装包** `LGHM-Setup.exe`（约 11 MB）：标准向导，可选安装目录，开始菜单快捷方式，
+  设置 → 应用里有卸载项。卸载时单独问一句要不要删掉本地设置
+- **便携版** `LGHM.exe`（约 22 MB）：放到任意目录双击即用，不写注册表、不留卸载残留
 
-`SHA256SUMS.txt` 现在有两行，便携版在前、安装包在后：
-
-```
-<sha256>  LiquidGlassMon.exe
-<sha256>  LiquidGlassMon-Setup.exe
-```
-
-应用内更新仍然只认前一行（它匹配以 `LiquidGlassMon.exe` 结尾的条目），所以多一个安装包
-不影响升级链路。
-
-## 升级方式
-
-0.4.x 起程序自己管升级：**设置 → 软件更新 → 更新**，下载、校验、替换、重启一条龙，
-不需要退出程序或手动换 exe。（0.6.0 装到新的默认目录时，旧版本仍在原位置，
-建议先用旧版本的「更新」升上来，或直接用安装包覆盖安装。）
-
-**体积**：便携版约 22 MB，安装包约 11 MB（含 3.07 MB 驱动安装包）。
-
-**变更记录**：见 [CHANGELOG.md](https://github.com/fanggafa/liquid-glass/blob/main/docs/CHANGELOG.md)
+两种方式拿到的是同一个可执行文件，都自包含 .NET 运行时，首次启动弹一次 UAC，
+传感器驱动（PawnIO）内置、首次运行自动装好。

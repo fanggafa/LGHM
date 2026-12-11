@@ -1,20 +1,20 @@
-# Liquid Glass 硬件监控
+# LGHM
 
 Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格，C# / .NET 8 实现。
-产品全名 **Liquid Glass Hardware Monitoring**（标识取首字母 **LGHM**）。
+全称 **Liquid Glass Hardware Monitoring**，项目名与可执行文件均为 **LGHM**。
 
 无边框、逐像素透明、真实玻璃质感；CPU / GPU / 内存 / 磁盘 / 网络 / Ping / 温度 / 风扇一目了然。
 
-[![Release](https://img.shields.io/github/v/release/fanggafa/liquid-glass)](https://github.com/fanggafa/liquid-glass/releases/latest)
-[![License](https://img.shields.io/github/license/fanggafa/liquid-glass)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)](https://github.com/fanggafa/liquid-glass)
+[![Release](https://img.shields.io/github/v/release/fanggafa/LGHM)](https://github.com/fanggafa/LGHM/releases/latest)
+[![License](https://img.shields.io/github/license/fanggafa/LGHM)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)](https://github.com/fanggafa/LGHM)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/)
 
-![面板](docs/panel.png?v=2)
+![面板](docs/panel.png?v=6)
 
 | 硬件详情 | 进程管理 | 设置 |
 | --- | --- | --- |
-| ![硬件详情](docs/details.png?v=2) | ![进程管理](docs/processes.png?v=2) | ![设置](docs/settings_sheet.png?v=2) |
+| ![硬件详情](docs/details.png?v=6) | ![进程管理](docs/processes.png?v=6) | ![设置](docs/settings_sheet.png?v=6) |
 
 ---
 
@@ -37,11 +37,11 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 
 ### 方式一：安装包（推荐）
 
-从 [Releases](https://github.com/fanggafa/liquid-glass/releases/latest) 下载 **`LiquidGlassMon-Setup.exe`**（约 11 MB），
+从 [Releases](https://github.com/fanggafa/LGHM/releases/latest) 下载 **`LGHM-Setup.exe`**（约 11 MB），
 双击运行，走标准安装向导：
 
 1. 许可协议（MIT）
-2. **选择安装目录** —— 默认 `C:\Program Files\Liquid Glass Hardware Monitoring`，可以改成任意位置
+2. **选择安装目录** —— 默认 `C:\Program Files\LGHM`，可以改成任意位置
 3. 是否创建桌面快捷方式（开始菜单快捷方式总会创建）
 4. 装完可直接勾选「立即运行」
 
@@ -50,7 +50,7 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 
 ### 方式二：便携版
 
-下载 **`LiquidGlassMon.exe`**（约 22 MB），放到任意目录双击运行。
+下载 **`LGHM.exe`**（约 22 MB），放到任意目录双击运行。
 不写注册表、不建快捷方式、不留卸载残留，删掉文件即卸载。适合放 U 盘或绿色部署。
 
 两种方式拿到的是**同一个可执行文件**，安装包只是多了一层外壳（快捷方式 + 卸载项 + 目录选择）。
@@ -66,19 +66,19 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 **环境要求**：Windows 10/11 x64 + [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
 ```powershell
-git clone https://github.com/fanggafa/liquid-glass.git
-cd liquid-glass\src\LiquidGlassMon
+git clone https://github.com/fanggafa/LGHM.git
+cd LGHM\src\LGHM
 
 dotnet publish -c Release -r win-x64 -o ..\..\dist
-# 产物：dist\LiquidGlassMon.exe
+# 产物：dist\LGHM.exe
 ```
 
 仓库根目录的 `build.ps1` 封装了同样的流程，并且把「打包规则」集中在这一个文件里
 ——CI 和 Release 工作流都调用它，本地构建与发布产物不会走样：
 
 ```powershell
-.\build.ps1                      # 产物：dist\LiquidGlassMon.exe + dist\SHA256SUMS.txt
-.\build.ps1 -Installer           # 额外压出 dist\LiquidGlassMon-Setup.exe（需 Inno Setup 6）
+.\build.ps1                      # 产物：dist\LGHM.exe + dist\SHA256SUMS.txt
+.\build.ps1 -Installer           # 额外压出 dist\LGHM-Setup.exe（需 Inno Setup 6）
 .\build.ps1 -SelfTest            # 出包后立刻跑一次 --selftest（需管理员权限）
 .\build.ps1 -Output release      # 刷新仓库里随包分发的那个产物
 ```
@@ -87,12 +87,12 @@ dotnet publish -c Release -r win-x64 -o ..\..\dist
 里，不清缓存会沿用旧提权级别）→ `dotnet publish` 单文件 → 体积上限 24 MB（超了说明裁剪失效）→
 确认发布目录没有散落的依赖文件 → grep 二进制确认 `requireAdministrator` 真的在里面 → 写 SHA256。
 
-安装包由 `installer\LiquidGlassMon.iss` 描述，加 `-Installer` 时调用 Inno Setup 的 `ISCC.exe`
+安装包由 `installer\LGHM.iss` 描述，加 `-Installer` 时调用 Inno Setup 的 `ISCC.exe`
 编译（版本号、产物路径、图标全部由脚本传入，不手写第二份规则）。没装 Inno Setup 时这一步自动跳过，
 不影响便携版出包；装它用 `winget install JRSoftware.InnoSetup`。
 
 `PawnIO_setup.exe` 不进仓库（3 MB 的第三方签名安装包没有理由躺在源码树里），由脚本按需下载，
-哈希写死在脚本里；离线构建时拷一份到 `src\LiquidGlassMon\Resources\`，或加 `-SkipDriver` 出包
+哈希写死在脚本里；离线构建时拷一份到 `src\LGHM\Resources\`，或加 `-SkipDriver` 出包
 （此时程序会提示「驱动未安装」，需要用户自行装驱动）。
 
 ---
@@ -151,9 +151,9 @@ dotnet publish -c Release -r win-x64 -o ..\..\dist
 
 点「更新」后程序自己完成四步：
 
-1. 下载官方 Release 附件 `LiquidGlassMon.exe`
+1. 下载官方 Release 附件 `LGHM.exe`
 2. 用发布页公布的 SHA256 校验下载结果，不匹配就中止，绝不覆盖现有文件
-3. 把当前 exe 改名为 `LiquidGlassMon.exe.old`，新版本放到原位置 —— Windows 允许**重命名**
+3. 把当前 exe 改名为 `LGHM.exe.old`，新版本放到原位置 —— Windows 允许**重命名**
    正在运行的程序，只是不允许删除或覆盖它，所以这一步不需要重启电脑
 4. 启动新版本并退出旧进程；新进程会等旧 PID 消失后才接管，不会撞上单实例锁
 
@@ -162,13 +162,27 @@ dotnet publish -c Release -r win-x64 -o ..\..\dist
 命令行等价入口（便于批量部署或排错）：
 
 ```powershell
-LiquidGlassMon.exe --check-update report.txt   # 退出码 0 已是最新 / 10 有新版本 / 1 检查失败
-LiquidGlassMon.exe --update-now   report.txt   # 退出码 0 已更新并启动 / 1 未更新
+LGHM.exe --check-update report.txt   # 退出码 0 已是最新 / 10 有新版本 / 1 检查失败
+LGHM.exe --update-now   report.txt   # 退出码 0 已更新并启动 / 1 未更新
 ```
 
 两个前提：exe 所在目录可写（普通目录即可，程序本身以管理员运行），以及能访问 `api.github.com`。
 检查走 GitHub 公开 API，匿名限每 IP 每小时 60 次，本程序 6 小时一次，离上限很远。
-残留的 `LiquidGlassMon.exe.old` 会在下一次启动时自动清理。
+残留的 `LGHM.exe.old` 会在下一次启动时自动清理。
+
+### 从 0.6.0 及更早版本升级
+
+0.7.0 把项目名从 `LiquidGlassMon` 改成 **LGHM**，升级路径特意做成了无缝的：
+
+- **安装包**沿用原来的 `AppId`，所以 0.6.0 会**原地升级**、沿用旧安装目录，不会在「设置 → 应用」
+  里出现第二个条目；旧的开始菜单快捷方式会被替换掉，不会留下点不开的死链接
+- **便携版**直接替换 exe 即可：首次启动会把 `%APPDATA%\LiquidGlassMon\settings.json`
+  **复制**到 `%APPDATA%\LGHM\`（旧目录原样保留，不做删除），并把开机自启项指向新程序
+- Release 页面同时提供 `LiquidGlassMon.exe` 作为**过渡别名**（与 `LGHM.exe` 内容完全一致），
+  这样还停在 0.6.0 的机器也能自动更新过来。过渡别名会在后续版本移除
+
+从 0.4.0 一路自动更新上来的用户，磁盘上的文件名可能仍是 `LiquidGlassMon.exe`（更新器只替换内容、
+不改名），功能不受影响；想统一文件名的话，删掉它、装一次安装包即可。
 
 ---
 
@@ -195,9 +209,9 @@ UAC 只弹一次，之后温度、功耗、风扇全部可用：
 - **驱动随程序一起分发，首次启动自动安装**：官方 `PawnIO_setup.exe`（未改动，哈希在构建时校验）
   以 `-install -silent` 静默嵌入在单文件里。首次运行时如果发现驱动缺失，程序会在打开传感器层之前
   自己装好，用户不需要额外下载或点击任何东西；装完即生效，极少数情况下需要重启（面板会写「重启后生效」）
-- 安装包只在需要时解包到 `%TEMP%\LiquidGlassMon\`，驱动本身装进系统的 DriverStore，
+- 安装包只在需要时解包到 `%TEMP%\LGHM\`，驱动本身装进系统的 DriverStore，
   在「应用和功能」里表现为正常的 `PawnIO` 条目，可随时卸载
-- 不想让它自动安装，或要批量部署，用 `LiquidGlassMon.exe --install-driver [报告路径]`
+- 不想让它自动安装，或要批量部署，用 `LGHM.exe --install-driver [报告路径]`
   单独执行；退出码 `0` 成功、`3010` 已装但需重启、`1` 失败
 - 早于 v0.2.0 的版本内置的是 **WinRing0x64.sys**。它已被微软列入阻止列表，系统会弹
   「已阻止加载存在安全漏洞的驱动程序」，表现为系统日志 `R0… 服务启动失败：系统资源不足（1450）`，
@@ -210,7 +224,7 @@ UAC 只弹一次，之后温度、功耗、风扇全部可用：
 
 设置页点面板齿轮图标或托盘右键菜单打开：
 
-![设置](docs/settings_sheet.png?v=2)
+![设置](docs/settings_sheet.png?v=6)
 
 | 项目 | 范围 | 说明 |
 | --- | --- | --- |
@@ -220,7 +234,7 @@ UAC 只弹一次，之后温度、功耗、风扇全部可用：
 | 托盘显示 | CPU 负载 / CPU 温度 / GPU 负载 | 托盘圆环显示哪个指标 |
 | 软件更新 | 检查 / 更新 | 当前版本、「检查更新」与一键升级，见 [更新](#更新) |
 
-配置保存在 `%APPDATA%\LiquidGlassMon\settings.json`，可手动编辑，删除即恢复默认。
+配置保存在 `%APPDATA%\LGHM\settings.json`，可手动编辑，删除即恢复默认。
 
 ---
 
@@ -271,10 +285,10 @@ WMI 的 `AdapterRAM` 是 `uint32`，8 GB 显卡会回绕成 4 GB。改读
 ## 开发与贡献
 
 ```powershell
-dotnet build src\LiquidGlassMon -c Release          # 编译
-dotnet publish src\LiquidGlassMon -c Release -r win-x64 -o dist
-.\dist\LiquidGlassMon.exe --selftest out.txt        # 打印权限 / 传感器 / 清单，便于排查
-.\dist\LiquidGlassMon.exe --render panel.png panel  # 直接把某一页渲染成 PNG，便于比对 UI
+dotnet build src\LGHM -c Release          # 编译
+dotnet publish src\LGHM -c Release -r win-x64 -o dist
+.\dist\LGHM.exe --selftest out.txt        # 打印权限 / 传感器 / 清单，便于排查
+.\dist\LGHM.exe --render panel.png panel  # 直接把某一页渲染成 PNG，便于比对 UI
 ```
 
 `--selftest` 与 `--render` 是为了在没有 UI 自动化的环境下验证改动而留的调试入口，
@@ -291,10 +305,10 @@ dotnet publish src\LiquidGlassMon -c Release -r win-x64 -o dist
 ├── build.ps1                     一键构建（取驱动 → Clean → publish → 清单与体积校验 → SHA256 → 可选安装包）
 ├── THIRD-PARTY-NOTICES.md        内嵌第三方组件的许可证与义务
 ├── installer/
-│   ├── LiquidGlassMon.iss        Inno Setup 安装脚本（目录页、快捷方式、卸载项）
+│   ├── LGHM.iss                  Inno Setup 安装脚本（目录页、快捷方式、卸载项）
 │   └── ChineseSimplified.isl     安装向导的简体中文文案（Inno Setup 官方语言文件）
-├── src/LiquidGlassMon/
-│   ├── LiquidGlassMon.csproj     net8.0-windows，单文件裁剪发布参数
+├── src/LGHM/
+│   ├── LGHM.csproj               net8.0-windows，单文件裁剪发布参数
 │   ├── app.manifest              requireAdministrator / per-monitor v2 DPI
 │   ├── Program.cs                单实例、消息循环、--selftest / --render / --make-icon / --install-driver / --update-now
 │   ├── PawnIoInstaller.cs        内嵌的 PawnIO 安装包解包与静默安装

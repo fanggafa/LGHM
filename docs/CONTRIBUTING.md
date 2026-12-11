@@ -26,7 +26,7 @@ git pull
 git checkout -b feat/my-feature
 
 # 2. 开发并本地验证
-dotnet build src\LiquidGlassMon -c Release
+dotnet build src\LGHM -c Release
 .\build.ps1 -SelfTest           # 出单文件，并立刻用 --selftest 验证（需管理员）
 
 # 3. 提交
@@ -56,13 +56,13 @@ git push -u origin feat/my-feature
 
 ```powershell
 # 打印权限、传感器读数、硬件清单；用来确认"温度是不是读到了"
-.\dist\LiquidGlassMon.exe --selftest out.txt
+.\dist\LGHM.exe --selftest out.txt
 
 # 把指定页面直接渲染成 PNG，不用开窗口截图
-.\dist\LiquidGlassMon.exe --render panel.png panel        # 也可以是 details / processes / settings
+.\dist\LGHM.exe --render panel.png panel        # 也可以是 details / processes / settings
 ```
 
-截图时加 `LGM_ELEVATED=1`：`--render` 一般跑在非提权环境里，面板会把温度行画成
+截图时加 `LGHM_ELEVATED=1`：`--render` 一般跑在非提权环境里，面板会把温度行画成
 「需管理员权限」并多出一条橙色提示——那是权限状态，不是布局，文档截图不该带它。
 这个变量只影响权限显示，传感器读数仍是真实采样结果。
 
@@ -85,18 +85,18 @@ git push -u origin feat/my-feature
 
 PawnIO 驱动不在阻止列表里，但机器上如果没装（`pawnio : False`、`driver_bundle : True` 则是装的过程
 出了问题），温度会全部为空。正常路径下程序会自己装：`build.ps1` 把官方安装包嵌进产物，首次启动
-静默执行。要单独复现安装过程用 `LiquidGlassMon.exe --install-driver 报告.txt`。
+静默执行。要单独复现安装过程用 `LGHM.exe --install-driver 报告.txt`。
 
 `PawnIO_setup.exe` **不进仓库**，由 `build.ps1` 按需下载并按写死的 SHA256 校验，缓存在
-`src\LiquidGlassMon\Resources\`（已 gitignore）。离线开发时把安装包拷到该目录即可复现；
+`src\LGHM\Resources\`（已 gitignore）。离线开发时把安装包拷到该目录即可复现；
 `-SkipDriver` 可以出不含安装包的包，但此时程序只会提示「驱动未安装」。
 
 **自动更新相关的改动**：`Updater` 的完整链路（下载 → 校验 → 就地替换 → 重启交接）可以先在命令行里
 跑通，不必等一个真实版本发布：
 
 ```powershell
-.\LiquidGlassMon.exe --check-update 报告.txt   # 0 已是最新 / 10 有新版本 / 1 失败
-.\LiquidGlassMon.exe --update-now    报告.txt  # 0 已更新并启动 / 1 未更新
+.\LGHM.exe --check-update 报告.txt   # 0 已是最新 / 10 有新版本 / 1 失败
+.\LGHM.exe --update-now    报告.txt  # 0 已更新并启动 / 1 未更新
 ```
 
 要验证「有更新」这一支，把本地版本临时降下来即可：`dotnet publish -p:Version=0.3.0 ...`。
@@ -105,9 +105,9 @@ PawnIO 驱动不在阻止列表里，但机器上如果没装（`pawnio : False`
 
 ```powershell
 $env:LGM_UPDATE_STATE = "available"; $env:LGM_UPDATE_LATEST = "v0.4.1"
-.\LiquidGlassMon.exe --render settings.png settings
+.\LGHM.exe --render settings.png settings
 $env:LGM_UPDATE_STATE = "downloading"; $env:LGM_UPDATE_PROGRESS = "62"
-.\LiquidGlassMon.exe --render settings.png settings
+.\LGHM.exe --render settings.png settings
 ```
 
 替换之所以能在程序运行时完成，是因为 Windows 允许重命名正在运行的 exe（`FILE_SHARE_DELETE`），
@@ -115,12 +115,12 @@ $env:LGM_UPDATE_STATE = "downloading"; $env:LGM_UPDATE_PROGRESS = "62"
 
 ## 安装包
 
-安装包由 `installer\LiquidGlassMon.iss` 描述，**不要手写第二套打包规则**：版本号、产物路径、
+安装包由 `installer\LGHM.iss` 描述，**不要手写第二套打包规则**：版本号、产物路径、
 图标都由 `build.ps1` 通过 `/D` 传进去，CI 与 Release 走的是同一条路径。
 
 ```powershell
 winget install JRSoftware.InnoSetup       # 只需要 ISCC.exe，IDE 用不上
-.\build.ps1 -Installer                    # -> dist\LiquidGlassMon-Setup.exe
+.\build.ps1 -Installer                    # -> dist\LGHM-Setup.exe
 .\build.ps1 -Installer -Iscc "D:\Tools\Inno Setup 6\ISCC.exe"   # 非默认安装位置
 ```
 
@@ -128,7 +128,7 @@ winget install JRSoftware.InnoSetup       # 只需要 ISCC.exe，IDE 用不上
 
 ```powershell
 $dir = "$env:TEMP\LG Test Dir"     # 带空格，顺带验证引号处理
-Start-Process .\dist\LiquidGlassMon-Setup.exe -Wait -ArgumentList `
+Start-Process .\dist\LGHM-Setup.exe -Wait -ArgumentList `
   "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=`"$dir`""
 Test-Path "$dir\unins000.exe"       # True
 Start-Process "$dir\unins000.exe" -Wait -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES"
@@ -138,17 +138,20 @@ Test-Path $dir                      # False
 几个容易踩的点：
 
 - 运行中的 exe 不能被删除，所以脚本在 `PrepareToInstall` 里先 `taskkill` 掉旧实例；
-  去掉这段，覆盖安装会在最后一步报「文件正在使用」
+  去掉这段，覆盖安装会在最后一步报「文件正在使用」。0.7.0 起两个进程名都要杀：
+  从 0.6.0 升级的那一刻，占着 `{app}` 的进程还叫 `LiquidGlassMon.exe`
+- `AppId` 是升级识别的唯一凭据，**不要改**。改名（`LiquidGlassMon` → `LGHM`）时保留原值，
+  老用户才是原地升级，而不是「设置 → 应用」里多出第二个条目
 - 安装包按机器级写入（`PrivilegesRequired=admin`），卸载项落在 `HKLM`；用 `PrivilegesRequired=lowest`
   编出来的测试包会写 `HKCU`，验证卸载项时别找错位置
 - `/DIR` 与目录页写的是同一个值，路径里有空格时如果不加引号，Inno 会把后半截当成另一个参数
 
 ## 应用图标
 
-`src\LiquidGlassMon\Resources\lghm.ico` 是**生成物**，不要用外部工具改：
+`src\LGHM\Resources\lghm.ico` 是**生成物**，不要用外部工具改：
 
 ```powershell
-.\dist\LiquidGlassMon.exe --make-icon src\LiquidGlassMon\Resources\lghm.ico
+.\dist\LGHM.exe --make-icon src\LGHM\Resources\lghm.ico
 ```
 
 它调用的就是面板左上角那个 `Brand.Mark()`，一次画出 16 到 256 共九个尺寸，所以 Explorer、
@@ -181,7 +184,7 @@ Test-Path $dir                      # False
 | 新增 / 修改功能 | [`README.md`](../README.md) 的功能表与用法；`CHANGELOG.md` 对应条目 |
 | 新增设置项 | [`README.md`](../README.md) 的「配置」一节；`RELEASE_NOTES.md` |
 | 改了构建 / 打包方式 | [`README.md`](../README.md) 的「从源码构建」；`build.ps1` 注释 |
-| 改了口令 / 依赖 / 裁剪参数 | `LiquidGlassMon.csproj` 注释；[`README.md`](../README.md) 的「技术要点」 |
+| 改了口令 / 依赖 / 裁剪参数 | `LGHM.csproj` 注释；[`README.md`](../README.md) 的「技术要点」 |
 | 改了发版流程 | `CONTRIBUTING.md` 的「发版」；`VERSIONING.md` |
 | 新增传感器 / 数据来源 | [`README.md`](../README.md) 的「监控」表格 |
 | 踩过的坑、非显然的取舍 | 写进相关模块的注释，或 [`README.md`](../README.md) 的「技术要点」补一条 |
@@ -196,7 +199,7 @@ PR 检查清单里有一项对应这条，提交前请逐项确认。
 发版由**版本号变更**触发，不需要手动打 tag：
 
 1. 按 [VERSIONING.md](VERSIONING.md) 的规则确定该升哪一位，修改
-   `src/LiquidGlassMon/LiquidGlassMon.csproj` 里的 `<Version>`
+   `src/LGHM/LGHM.csproj` 里的 `<Version>`
 2. 在 `CHANGELOG.md` 添加本次变更
 3. 更新 `RELEASE_NOTES.md` 的标题与内容
 4. 提交 PR

@@ -6,7 +6,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal static class Glass
 {

@@ -1,6 +1,6 @@
 // One sampling tick. Nullable everywhere: "this machine cannot answer" is a
 // normal state (no RAM SPD sensor, no GPU fan, VM without vendor driver).
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal sealed class Snapshot
 {

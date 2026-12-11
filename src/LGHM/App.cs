@@ -5,7 +5,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Diagnostics;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal sealed class App
 {
@@ -479,7 +479,7 @@ internal sealed class App
             style.Load = _settings.TrayField == "gpu_load" ? snap.GpuLoad : snap.CpuLoad;
             style.Temp = snap.CpuTemp;
             if (_tick % 5 == 0) _tray.RefreshIcon();
-            _tray.UpdateTip($"Liquid Glass 硬件监控\nCPU {Theme.Pct(snap.CpuLoad)} · {Theme.Temp(snap.CpuTemp)}\n" +
+            _tray.UpdateTip($"LGHM\nCPU {Theme.Pct(snap.CpuLoad)} · {Theme.Temp(snap.CpuTemp)}\n" +
                             $"GPU {Theme.Pct(snap.GpuLoad)} · {Theme.Temp(snap.GpuTemp)}");
         }
 

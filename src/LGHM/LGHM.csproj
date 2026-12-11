@@ -9,8 +9,8 @@
     <PlatformTarget>x64</PlatformTarget>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <AssemblyName>LiquidGlassMon</AssemblyName>
-    <RootNamespace>LiquidGlassMon</RootNamespace>
+    <AssemblyName>LGHM</AssemblyName>
+    <RootNamespace>LGHM</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- The icon is generated from Brand.Mark() by the make-icon command, so
          Explorer, the shortcut and the installer all show the same drawing as
@@ -36,8 +36,12 @@
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
 
-    <Version>0.6.0</Version>
-    <Product>Liquid Glass Hardware Monitoring</Product>
+    <Version>0.7.0</Version>
+    <Product>LGHM</Product>
+    <!-- The full name still has to be reachable from Explorer and 设置 → 应用,
+         so it lives in the description fields rather than the product name. -->
+    <AssemblyTitle>LGHM</AssemblyTitle>
+    <Description>Liquid Glass Hardware Monitoring</Description>
 
     <!-- CA1416: the TFM is windows-only, the analyzer still flags the P/Invoke
          surface. IL2xxx: every trim warning comes from third-party assemblies

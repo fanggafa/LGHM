@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Win32;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal sealed class AppSettings
 {
@@ -24,13 +24,23 @@ internal sealed class AppSettings
 
     private static string Path => System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        "LGHM", "settings.json");
+
+    // 0.7.0 renamed the product from LiquidGlassMon to LGHM. Settings written by
+    // an older build are still sitting in the old folder, and an autostart entry
+    // still points at the old executable: without this the upgrade silently looks
+    // like a fresh install with autostart turned off.
+    private static string LegacyPath => System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "LiquidGlassMon", "settings.json");
 
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string RunName = "LiquidGlassMon";
+    private const string RunName = "LGHM";
+    private const string LegacyRunName = "LiquidGlassMon";
 
     public static AppSettings Load()
     {
+        MigrateLegacy();
         try
         {
             if (File.Exists(Path))
@@ -42,6 +52,40 @@ internal sealed class AppSettings
         }
         catch { }
         return new AppSettings();
+    }
+
+    /// <summary>
+    /// Copies the pre-0.7.0 settings file across and re-points an existing
+    /// autostart entry at the current executable. The old folder is left alone:
+    /// moving it would be an irreversible change made on the user's behalf by a
+    /// version they did not ask to run.
+    /// </summary>
+    private static void MigrateLegacy()
+    {
+        try
+        {
+            if (!File.Exists(Path) && File.Exists(LegacyPath))
+            {
+                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
+                File.Copy(LegacyPath, Path);
+            }
+        }
+        catch { }
+
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKeyPath, writable: true);
+            if (key is null) return;
+            if (key.GetValue(LegacyRunName) is null) return;
+
+            // The old value names the old exe, which may already be gone after an
+            // installer upgrade. Rewrite it against whatever is running now, then
+            // drop the duplicate so the machine does not boot two copies.
+            if (Environment.ProcessPath is string exe && key.GetValue(RunName) is null)
+                key.SetValue(RunName, $"\"{exe}\"");
+            key.DeleteValue(LegacyRunName, throwOnMissingValue: false);
+        }
+        catch { }
     }
 
     public void Save()

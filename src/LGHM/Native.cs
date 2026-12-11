@@ -3,7 +3,7 @@
 // managed (NetworkInterface / Process / DriveInfo / Ping) or handled by LHM.
 using System.Runtime.InteropServices;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal static class Native
 {
