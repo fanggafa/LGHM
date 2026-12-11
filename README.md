@@ -11,11 +11,11 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)](https://github.com/fanggafa/LGHM)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/)
 
-![面板](docs/panel.png?v=12)
+![面板](docs/panel.png?v=13)
 
 | 硬件详情 | 进程管理 | 设置 |
 | --- | --- | --- |
-| ![硬件详情](docs/details.png?v=12) | ![进程管理](docs/processes.png?v=12) | ![设置](docs/settings_sheet.png?v=12) |
+| ![硬件详情](docs/details.png?v=13) | ![进程管理](docs/processes.png?v=13) | ![设置](docs/settings_sheet.png?v=13) |
 
 ---
 
@@ -225,7 +225,7 @@ UAC 只弹一次，之后温度、功耗、风扇全部可用：
 
 设置页点面板齿轮图标或托盘右键菜单打开：
 
-![设置](docs/settings_sheet.png?v=12)
+![设置](docs/settings_sheet.png?v=13)
 
 | 项目 | 范围 | 说明 |
 | --- | --- | --- |
