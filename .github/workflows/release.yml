@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "src/LiquidGlassMon/LiquidGlassMon.csproj"
+      - "src/LGHM/LGHM.csproj"
   workflow_dispatch:
 
 permissions:
@@ -33,7 +33,7 @@ jobs:
       - name: Read version
         id: v
         run: |
-          VERSION=$(grep -oP '<Version>\K[^<]+' src/LiquidGlassMon/LiquidGlassMon.csproj | head -1)
+          VERSION=$(grep -oP '<Version>\K[^<]+' src/LGHM/LGHM.csproj | head -1)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Detected version: $VERSION"
           if git rev-parse "v$VERSION" >/dev/null 2>&1; then
@@ -80,10 +80,11 @@ jobs:
       - name: Upload build artefact
         uses: actions/upload-artifact@v4
         with:
-          name: LiquidGlassMon-${{ needs.version.outputs.version }}
+          name: LGHM-${{ needs.version.outputs.version }}
           path: |
+            dist/LGHM.exe
             dist/LiquidGlassMon.exe
-            dist/LiquidGlassMon-Setup.exe
+            dist/LGHM-Setup.exe
             dist/SHA256SUMS.txt
           retention-days: 14
 
@@ -91,12 +92,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.version.outputs.version }}
-          name: Liquid Glass Hardware Monitoring v${{ needs.version.outputs.version }}
+          name: LGHM v${{ needs.version.outputs.version }}
           body_path: docs/RELEASE_NOTES.md
           draft: false
           prerelease: false
           files: |
-            dist/LiquidGlassMon-Setup.exe
+            dist/LGHM-Setup.exe
+            dist/LGHM.exe
             dist/LiquidGlassMon.exe
             dist/SHA256SUMS.txt
           generate_release_notes: false

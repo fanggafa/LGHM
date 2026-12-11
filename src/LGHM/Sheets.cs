@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Diagnostics;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal abstract class SheetView
 {

@@ -4,7 +4,7 @@
 using LibreHardwareMonitor.Hardware;
 using PawnIoLib = LibreHardwareMonitor.PawnIo.PawnIo;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal sealed class LhmReader : IDisposable
 {

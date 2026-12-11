@@ -4,7 +4,7 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal sealed class PanelView
 {

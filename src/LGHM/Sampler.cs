@@ -8,7 +8,7 @@ using System.Net.Sockets;
 using System.Security.Principal;
 using Microsoft.Win32;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal sealed class Sampler : IDisposable
 {

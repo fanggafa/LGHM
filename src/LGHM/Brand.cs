@@ -5,12 +5,15 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal static class Brand
 {
-    /// <summary>Full product name, used where there is room for words.</summary>
-    public const string Name = "Liquid Glass Hardware Monitoring";
+    /// <summary>The name everything user-facing says: LGHM.</summary>
+    public const string Name = "LGHM";
+
+    /// <summary>Spelled-out name, for release notes, the installer and the README.</summary>
+    public const string FullName = "Liquid Glass Hardware Monitoring";
 
     /// <summary>
     /// The initials as one row of four letters on a glass tile. Each letter gets
@@ -96,28 +99,29 @@ internal static class Brand
     }
 
     /// <summary>
-    /// Mark + the full product name, "Liquid Glass Hardware Monitoring". One
-    /// colour for the whole name: tinting a single word made the accent look
-    /// arbitrary once the name grew past three words. Passing
-    /// <paramref name="maxWidth"/> shrinks the text until it fits, which is what
-    /// keeps the name from running under the header buttons on a narrow panel.
-    /// Returns its width.
+    /// Mark + the name, e.g. for the panel header. The monogram is suppressed
+    /// here on purpose: the tile would spell LGHM and the wordmark right next to
+    /// it repeats the same four letters, which reads as a rendering bug. The icon
+    /// keeps the letters, because a bare gradient square is anonymous at 32 px.
+    /// Passing <paramref name="maxWidth"/> shrinks the text until it fits, which
+    /// is what keeps the name from running under the header buttons on a narrow
+    /// panel. Returns its width.
     /// </summary>
     public static float Lockup(Graphics g, float x, float y, float markSize, float fontSize,
                                float maxWidth = 0f)
     {
-        Mark(g, new RectangleF(x, y, markSize, markSize));
+        Mark(g, new RectangleF(x, y, markSize, markSize), letters: false);
 
         float gap = markSize * 0.36f;
         float tx = x + markSize + gap;
         float room = maxWidth > 0 ? maxWidth - markSize - gap : float.MaxValue;
 
-        const string name = "Liquid Glass Hardware Monitoring";
+        string name = Name;
         var font = Theme.Font(fontSize, FontStyle.Bold);
         float width = Glass.Width(g, name, font);
 
-        // The name is long; on the panel it has to end before the icon buttons
-        // start, so shrink in small steps rather than truncating a product name.
+        // Kept for the narrow-panel case: the header has to end before the icon
+        // buttons start, so shrink in small steps rather than truncating a name.
         while (width > room && fontSize > 6.5f)
         {
             fontSize -= 0.5f;

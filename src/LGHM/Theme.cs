@@ -3,7 +3,7 @@
 using System.Drawing;
 using System.Drawing.Text;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal static class Theme
 {

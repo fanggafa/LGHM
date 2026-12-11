@@ -14,7 +14,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal enum DriverInstallResult
 {
@@ -241,7 +241,7 @@ internal static class PawnIoInstaller
     /// </summary>
     private static string Extract(Stream resource)
     {
-        string dir = Path.Combine(Path.GetTempPath(), "LiquidGlassMon");
+        string dir = Path.Combine(Path.GetTempPath(), "LGHM");
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, ResourceName);
 

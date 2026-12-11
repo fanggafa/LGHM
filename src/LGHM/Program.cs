@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Text;
 using System.Threading;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal static class Program
 {
@@ -138,7 +138,7 @@ internal static class Program
         // is unlocked now, so this is the first and only chance to remove it.
         Updater.CleanupBackup();
 
-        using var mutex = new Mutex(initiallyOwned: true, @"Local\LiquidGlassMon.SingleInstance", out bool isNew);
+        using var mutex = new Mutex(initiallyOwned: true, @"Local\LGHM.SingleInstance", out bool isNew);
         if (!isNew) return;
 
         var app = new App();
@@ -180,9 +180,9 @@ internal static class Program
 
         // --render runs non-elevated (CI, dev boxes), so the panel would paint
         // the "未以管理员运行" banner and permission text instead of the layout
-        // users actually see. LGM_ELEVATED=1 hides the permission path only;
+        // users actually see. LGHM_ELEVATED=1 hides the permission path only;
         // sensor values still come from the real sampler.
-        if (Environment.GetEnvironmentVariable("LGM_ELEVATED") == "1") snap.Elevated = true;
+        if (Environment.GetEnvironmentVariable("LGHM_ELEVATED") == "1") snap.Elevated = true;
 
         float scale = 1f;
         string? envScale = Environment.GetEnvironmentVariable("LGM_SCALE");

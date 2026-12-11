@@ -3,7 +3,7 @@
 // System.Management answers all of it in-process in well under a second.
 using System.Management;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal sealed class Inventory
 {

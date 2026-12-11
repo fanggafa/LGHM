@@ -6,7 +6,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
-namespace LiquidGlassMon;
+namespace LGHM;
 
 internal sealed class GlassWindow : IDisposable
 {

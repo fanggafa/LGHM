@@ -1,13 +1,13 @@
-; Liquid Glass 硬件监控 —— Inno Setup 6 安装脚本
+; LGHM —— Inno Setup 6 安装脚本
 ;
 ; 不单独维护第二套打包规则：版本号、产物路径、图标全部由 build.ps1 传入，
 ; 而 build.ps1 又是 CI / Release 唯一的出包入口。
 ;
-;   ISCC.exe /DAppVersion=0.6.0 ^
-;            /DSourceExe=...\dist\LiquidGlassMon.exe ^
+;   ISCC.exe /DAppVersion=0.7.0 ^
+;            /DSourceExe=...\dist\LGHM.exe ^
 ;            /DOutDir=...\dist ^
-;            /DIconFile=...\src\LiquidGlassMon\Resources\lghm.ico ^
-;            installer\LiquidGlassMon.iss
+;            /DIconFile=...\src\LGHM\Resources\lghm.ico ^
+;            installer\LGHM.iss
 ;
 ; 下面四个 #ifndef 只是让脚本能单独双击编译（Inno 自带 IDE），不等于发布路径。
 
@@ -15,23 +15,27 @@
   #define AppVersion "0.0.0"
 #endif
 #ifndef SourceExe
-  #define SourceExe "..\dist\LiquidGlassMon.exe"
+  #define SourceExe "..\dist\LGHM.exe"
 #endif
 #ifndef OutDir
   #define OutDir "..\dist"
 #endif
 #ifndef IconFile
-  #define IconFile "..\src\LiquidGlassMon\Resources\lghm.ico"
+  #define IconFile "..\src\LGHM\Resources\lghm.ico"
 #endif
 
-#define AppName "Liquid Glass Hardware Monitoring"
-#define AppExe "LiquidGlassMon.exe"
+; 产品名就是 LGHM，全称 Liquid Glass Hardware Monitoring 放在注释和描述字段里：
+; 「设置 → 应用」的列表宽度有限，四行长的名字会被截断，缩写反而更好认。
+#define AppName "LGHM"
+#define AppFullName "Liquid Glass Hardware Monitoring"
+#define AppExe "LGHM.exe"
 #define AppPublisher "fanggafa"
-#define AppUrl "https://github.com/fanggafa/liquid-glass"
+#define AppUrl "https://github.com/fanggafa/LGHM"
 
 [Setup]
 ; 固定 AppId：Inno 靠它认出「同一个程序的旧版本」并原地升级。改掉它，
-; 用户机器上就会出现两个条目、两份卸载项。
+; 用户机器上就会出现两个条目、两份卸载项。0.6.0 改成 LGHM 这个名字时
+; 特意保留了原值，所以从 0.6.0 升上来的用户是原地升级，不是又装一份。
 AppId={{7C4E2B1A-9F3D-4A6E-B1C8-5D2E7A0C3F19}
 AppName={#AppName}
 AppVersion={#AppVersion}
@@ -40,14 +44,18 @@ AppPublisher={#AppPublisher}
 AppPublisherURL={#AppUrl}
 AppSupportURL={#AppUrl}/issues
 AppUpdatesURL={#AppUrl}/releases
+AppComments={#AppFullName}
 VersionInfoVersion={#AppVersion}
 VersionInfoDescription={#AppName} 安装程序
 VersionInfoProductName={#AppName}
+VersionInfoProductTextVersion={#AppVersion}
 
 ; 默认装进 Program Files，但目录页保留：用户可以把程序放到任意目录
 ; （D 盘、移动硬盘、绿色目录都行）。
-DefaultDirName={autopf}\Liquid Glass Hardware Monitoring
+DefaultDirName={autopf}\LGHM
 DisableDirPage=no
+; 从 0.6.0 升级时沿用原来的安装目录（当时叫 Liquid Glass Hardware Monitoring），
+; 否则同一个程序会在 Program Files 下留两份。
 UsePreviousAppDir=yes
 DefaultGroupName={#AppName}
 AllowNoIcons=yes
@@ -64,7 +72,7 @@ Compression=lzma2/max
 SolidCompression=yes
 
 OutputDir={#OutDir}
-OutputBaseFilename=LiquidGlassMon-Setup
+OutputBaseFilename=LGHM-Setup
 SetupIconFile={#IconFile}
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
@@ -89,6 +97,14 @@ Source: "{#SourceExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+; 0.6.0 的快捷方式是按全称命名的，改名后那条会变成点不开的死链接。
+; 两个 profile 都写：升级时装的是哪个开始菜单取决于当年的安装模式。
+Type: files; Name: "{commonprograms}\{#AppFullName}.lnk"
+Type: files; Name: "{userprograms}\{#AppFullName}.lnk"
+Type: files; Name: "{commondesktop}\{#AppFullName}.lnk"
+Type: files; Name: "{userdesktop}\{#AppFullName}.lnk"
+
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
@@ -104,33 +120,43 @@ Type: filesandordirs; Name: "{app}"
 var
   RemoveSettings: Boolean;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+procedure KillRunning;
 var
   Code: Integer;
 begin
   // 覆盖安装：旧实例还在跑的时候 exe 是不可删除的，先结束它，
   // 否则用户会在最后一步看到「文件正在使用」而不知道点哪里。
+  // 旧名也要杀：从 0.6.0 升级上来的那一刻，跑着的进程还叫 LiquidGlassMon.exe，
+  // 漏掉它就会一直占着 {app} 目录。
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#AppExe}', '',
        SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im LiquidGlassMon.exe', '',
+       SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  KillRunning;
   Result := '';
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-var
-  Code: Integer;
 begin
   if CurUninstallStep = usUninstall then
   begin
-    Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im {#AppExe}', '',
-         SW_HIDE, ewWaitUntilTerminated, Code);
+    KillRunning;
 
     // 设置和日志在 %APPDATA%，卸载程序默认不碰用户数据。静默卸载按「保留」
     // 处理：那通常是批处理或部署脚本，没有人能回答这个问题。
     if not UninstallSilent then
-      RemoveSettings := MsgBox('是否同时删除本地设置（%APPDATA%\LiquidGlassMon）？' + #13#10 +
+      RemoveSettings := MsgBox('是否同时删除本地设置（%APPDATA%\LGHM）？' + #13#10 +
                                '选择「否」会保留，重新安装后配置依然有效。',
                                mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
   end
   else if (CurUninstallStep = usPostUninstall) and RemoveSettings then
+  begin
+    DelTree(ExpandConstant('{userappdata}\LGHM'), True, True, True);
+    // 0.7.0 之前设置存在旧名目录下；用户既然答了「删」，就一起清掉。
     DelTree(ExpandConstant('{userappdata}\LiquidGlassMon'), True, True, True);
+  end;
 end;
