@@ -28,8 +28,11 @@
   更新器只认这个文件名；新更新器两个名字都认，优先 `LGHM.exe`
 - **界面**：面板头部字标改为 **LGHM**，徽标瓦片不再重复写四个字母（否则瓦片 LGHM 与字标 LGHM
   连读两次）；exe 图标仍保留字母，保证 32 px 下还有辨识度。托盘提示与窗口标题统一为 LGHM
-- **CI**：`sanity` 任务新增陈旧仓库名/工程路径检查；`installer` 任务同步校验 `LGHM.lnk` 与
-  卸载项 `DisplayName=LGHM`
+- **CI**：`sanity` 任务检查陈旧工程路径与误写的仓库链接；`installer` 任务同步校验
+  `LGHM.lnk` 与卸载项 `DisplayName=LGHM`
+- **仓库 URL 不变**：改名只涉及产品名，GitHub 仓库仍是 `fanggafa/liquid-glass`。仓库日后改名后
+  GitHub 会把旧地址自动跳转，所以徽章、下载链接、clone 地址与更新器的 API 一律沿用原名；
+  `sanity` 会拦下把仓库链接误写成产品缩写的写法（在仓库真正改名之前那是 404）
 
 ## [0.6.0] - 2026-12-11
 

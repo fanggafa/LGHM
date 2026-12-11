@@ -5,9 +5,9 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 
 无边框、逐像素透明、真实玻璃质感；CPU / GPU / 内存 / 磁盘 / 网络 / Ping / 温度 / 风扇一目了然。
 
-[![Release](https://img.shields.io/github/v/release/fanggafa/LGHM)](https://github.com/fanggafa/LGHM/releases/latest)
-[![License](https://img.shields.io/github/license/fanggafa/LGHM)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)](https://github.com/fanggafa/LGHM)
+[![Release](https://img.shields.io/github/v/release/fanggafa/liquid-glass)](https://github.com/fanggafa/liquid-glass/releases/latest)
+[![License](https://img.shields.io/github/license/fanggafa/liquid-glass)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)](https://github.com/fanggafa/liquid-glass)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/)
 
 ![面板](docs/panel.png?v=6)
@@ -37,7 +37,7 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 
 ### 方式一：安装包（推荐）
 
-从 [Releases](https://github.com/fanggafa/LGHM/releases/latest) 下载 **`LGHM-Setup.exe`**（约 11 MB），
+从 [Releases](https://github.com/fanggafa/liquid-glass/releases/latest) 下载 **`LGHM-Setup.exe`**（约 11 MB），
 双击运行，走标准安装向导：
 
 1. 许可协议（MIT）
@@ -66,7 +66,7 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 **环境要求**：Windows 10/11 x64 + [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
 ```powershell
-git clone https://github.com/fanggafa/LGHM.git
+git clone https://github.com/fanggafa/liquid-glass.git
 cd LGHM\src\LGHM
 
 dotnet publish -c Release -r win-x64 -o ..\..\dist

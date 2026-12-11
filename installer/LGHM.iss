@@ -30,7 +30,7 @@
 #define AppFullName "Liquid Glass Hardware Monitoring"
 #define AppExe "LGHM.exe"
 #define AppPublisher "fanggafa"
-#define AppUrl "https://github.com/fanggafa/LGHM"
+#define AppUrl "https://github.com/fanggafa/liquid-glass"
 
 [Setup]
 ; 固定 AppId：Inno 靠它认出「同一个程序的旧版本」并原地升级。改掉它，

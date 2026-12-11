@@ -2,7 +2,7 @@
 
 > **项目名统一为 LGHM。** 全称仍是 **Liquid Glass Hardware Monitoring**。
 
-![panel](https://raw.githubusercontent.com/fanggafa/LGHM/main/docs/panel.png?v=5)
+![panel](https://raw.githubusercontent.com/fanggafa/liquid-glass/main/docs/panel.png?v=6)
 
 ## 为什么改
 
