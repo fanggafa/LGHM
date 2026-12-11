@@ -229,7 +229,7 @@ internal sealed class PanelView
         // string on this card ("TUF GAMING B660M-PLUS WIFI D4") and a third of
         // the width was never enough for it.
         Glass.Text(g, "系统", lab, Theme.TextMuted, x + padx, y + S(8));
-        Glass.Text(g, Theme.Fit(g, os, val, inner * 0.68f), val, Theme.TextPrimary, x + padx, y + S(29));
+        Glass.Text(g, Terse(g, os, val, inner * 0.68f), val, Theme.TextPrimary, x + padx, y + S(29));
 
         float labW = Glass.Width(g, "已运行", lab);
         Glass.Text(g, "已运行", lab, Theme.TextMuted, x + w - padx - labW, y + S(8));
@@ -237,7 +237,7 @@ internal sealed class PanelView
         Glass.Text(g, uptime, val, Theme.TextPrimary, x + w - padx - valW, y + S(29));
 
         Glass.Text(g, "主板", lab, Theme.TextMuted, x + padx, y + S(50));
-        Glass.Text(g, Theme.Fit(g, BoardShort(), val, inner), val, Theme.TextPrimary, x + padx, y + S(71));
+        Glass.Text(g, Terse(g, BoardShort(), val, inner), val, Theme.TextPrimary, x + padx, y + S(71));
 
         // Only worth a line when it is wrong: the manifest requests elevation,
         // so a non-elevated process is the exception, and it is why every
@@ -348,7 +348,7 @@ internal sealed class PanelView
         y += S(22);
 
         var sub = Theme.Font(S(11.5f));
-        Glass.Text(g, Theme.Fit(g, subtitle, sub, w - S(20)), sub, Theme.TextMuted, x + S(20), y);
+        Glass.Text(g, Terse(g, subtitle, sub, w - S(20)), sub, Theme.TextMuted, x + S(20), y);
         y += S(22);
 
         // Labels and readings share one font and one baseline. The old
@@ -382,9 +382,12 @@ internal sealed class PanelView
 
     private float PaintResourceInner(Graphics g, float x, float y, float w)
     {
+        // The inventory sheet carries brand / part number / timings. On the
+        // home card only type + speed matter, so keep that pair short enough
+        // that it never needs clipping.
         string spec = string.Join(" · ", new[]
         {
-            Info.RamBrand, Info.RamType,
+            Info.RamType,
             string.IsNullOrEmpty(Info.RamSpeed) ? "" : Info.RamSpeed + "MHz",
         }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
@@ -480,7 +483,7 @@ internal sealed class PanelView
                 g.FillRectangle(hover, rect);
             }
 
-            string name = Theme.Fit(g, p.Name, body, w - S(150));
+            string name = Terse(g, p.Name, body, w - S(150));
             Glass.Text(g, name, body, Theme.TextPrimary, x, y);
 
             string mem = p.MemMb >= 1024 ? $"{p.MemMb / 1024:0.0} GB" : $"{p.MemMb:0} MB";
@@ -511,7 +514,7 @@ internal sealed class PanelView
         float subMax = w - (subX - x) - (hist is not null ? S(92) : S(4));
         if (!string.IsNullOrEmpty(subtitle) && subMax > S(30))
         {
-            string sub = Theme.Fit(g, subtitle, Theme.Font(S(11.5f)), subMax);
+            string sub = Terse(g, subtitle, Theme.Font(S(11.5f)), subMax);
             Glass.Text(g, sub, Theme.Font(S(11.5f)), Theme.TextSecondary, subX, y + S(3));
         }
 
@@ -520,6 +523,25 @@ internal sealed class PanelView
                 hist.Values(), accent, min, max, fill: false);
 
         return y + S(22);
+    }
+
+    /// <summary>
+    /// Home view only: full hardware names live in the inventory sheet, so an
+    /// over-long subtitle is cut at a word boundary instead of ellipsised.
+    /// No "…" on the panel - a clipped "DDR4" beats "金士顿 · DDR4 · 2400…".
+    /// </summary>
+    private static string Terse(Graphics g, string text, Font font, float maxWidth)
+    {
+        if (string.IsNullOrEmpty(text)) return "";
+        if (Glass.Width(g, text, font) <= maxWidth) return text;
+        var kept = new List<string>();
+        foreach (string part in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string candidate = kept.Count == 0 ? part : string.Join(" ", kept) + " " + part;
+            if (Glass.Width(g, candidate, font) > maxWidth) break;
+            kept.Add(part);
+        }
+        return string.Join(" ", kept).TrimEnd(' ', '·').Trim();
     }
 
     /// <summary>Window coordinates map 1:1 to bitmap pixels, so no offset math here.</summary>
