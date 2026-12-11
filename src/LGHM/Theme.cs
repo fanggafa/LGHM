@@ -213,7 +213,7 @@ internal static class Theme
     /// which makes 10 px CJK strokes look out of focus. Bigger, heavier glyphs
     /// are the reliable fix, not a different hinting mode.
     /// </summary>
-    public const float TypeScale = 1.28f;
+    public const float TypeScale = 1.38f;
 
     // ------------------------------------------------------------- fonts
     private static string _family = "Microsoft YaHei UI";

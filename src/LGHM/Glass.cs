@@ -37,7 +37,9 @@ internal static class Glass
         // keeps the hinting grid; a higher TextContrast thickens the AA stem,
         // which is what stops 11 px CJK glyphs reading as blurred.
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        g.TextContrast = 7;
+        // 7 made the greyscale AA stems overlap on small CJK glyphs - the
+        // "blurred" look. Back to a light gamma so stems stay thin and crisp.
+        g.TextContrast = Theme.IsDark ? 5 : 1;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.CompositingQuality = CompositingQuality.HighQuality;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -150,6 +152,11 @@ internal static class Glass
                             StringFormat? fmt = null)
     {
         if (string.IsNullOrEmpty(text)) return;
+        // Half-pixel origins are the main cause of fuzzy text on a per-pixel
+        // alpha bitmap: GDI+ smears one glyph across two pixel rows/columns.
+        // Snap every string to the integer grid before drawing.
+        x = MathF.Round(x);
+        y = MathF.Round(y);
         using var brush = new SolidBrush(color);
         g.DrawString(text, f, brush, x, y, fmt ?? Left);
     }
