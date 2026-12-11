@@ -112,6 +112,18 @@ internal static class Program
             return;
         }
 
+        // --make-icon <ico>: regenerate the application icon from the same mark
+        // the panel draws. The .ico is committed and feeds both the apphost and
+        // the installer, so it is built here rather than exported by hand.
+        if (args.Length > 0 && args[0] == "--make-icon")
+        {
+            Theme.InitFontFamily();
+            string iconPath = args.Length > 1 ? args[1] : "lghm.ico";
+            Brand.SaveIco(iconPath);
+            Console.WriteLine($"icon written: {iconPath}");
+            return;
+        }
+
         // --render <png> [panel|details|processes|settings]: paint one frame
         // straight to a file. Lets the layout be reviewed without the layered
         // window (and without a capture step) while iterating on the look.

@@ -114,7 +114,8 @@ internal sealed class PanelView
         // name, and a word in 14 px bold was the least distinctive part of the
         // panel. The clock and the "管理员权限" tag are gone too - the elevation
         // state is only worth mentioning when it is wrong.
-        Brand.Lockup(g, x, y + S(1), S(32), S(13));
+        // 5 buttons at 25 + 5 px each sit on the right; the name stops there.
+        Brand.Lockup(g, x, y + S(1), S(36), S(13), w - S(160));
 
         float bs = S(25);
         float by = y + S(4);

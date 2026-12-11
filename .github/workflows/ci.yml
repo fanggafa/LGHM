@@ -321,3 +321,114 @@ jobs:
             dist/LiquidGlassMon.exe
             dist/SHA256SUMS.txt
           retention-days: 14
+
+  # The second artefact: the same single file wrapped in an Inno Setup wizard.
+  # Compiling is not enough to call it working, so this job installs it silently
+  # into a directory with a space in the name and then uninstalls it - the
+  # directory choice, the shortcuts, the ARP entry and the uninstaller only
+  # exist if the script really ran.
+  installer:
+    name: installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # windows-latest usually ships Inno Setup; choco is the fallback so the job
+      # does not start failing the day the image drops it.
+      - name: Ensure Inno Setup 6
+        shell: pwsh
+        run: |
+          $known = @(
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe",
+            (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe")
+          )
+          if ($known | Where-Object { Test-Path $_ }) {
+            Write-Output "iscc already present"
+            exit 0
+          }
+          choco install innosetup --no-progress -y
+          if ($LASTEXITCODE -ne 0) { throw "choco install innosetup failed" }
+
+      - name: Build the setup
+        shell: pwsh
+        run: ./build.ps1 -Output dist -Installer
+
+      - name: Install into a custom directory, then uninstall
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path src/LiquidGlassMon/LiquidGlassMon.csproj `
+                      -Pattern '<Version>([^<]+)</Version>').Matches[0].Groups[1].Value
+          $dir = Join-Path $env:TEMP "LGHM installer test"
+          $setup = "dist\LiquidGlassMon-Setup.exe"
+
+          # /DIR is the same value the directory page writes, and a path with a
+          # space is where an unquoted argument would break.
+          $p = Start-Process -FilePath $setup -PassThru -Wait `
+               -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=`"$dir`""
+          if ($p.ExitCode -ne 0) { throw "silent install exited with $($p.ExitCode)" }
+
+          foreach ($file in @("LiquidGlassMon.exe", "unins000.exe", "LICENSE.txt", "THIRD-PARTY-NOTICES.md")) {
+            if (-not (Test-Path (Join-Path $dir $file))) {
+              Write-Output "::error title=installer payload::missing $file in the chosen directory"
+              exit 1
+            }
+          }
+
+          # {autoprograms} means "wherever this install level writes shortcuts",
+          # and PrivilegesRequired=admin puts it in the all-users start menu
+          # under %ProgramData%. The first run of this job only looked at
+          # %APPDATA% and failed a perfectly good install.
+          $lnks = @(
+            (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Liquid Glass Hardware Monitoring.lnk"),
+            (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Liquid Glass Hardware Monitoring.lnk")
+          )
+          if (-not ($lnks | Where-Object { Test-Path $_ })) {
+            # Print what the two start menus actually contain: "shortcut
+            # missing" alone cost a full rebuild-and-ask cycle last time.
+            $seen = @(
+              Get-ChildItem (Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs"),
+                            (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs") `
+                            -Filter "Liquid*" -Recurse -ErrorAction SilentlyContinue |
+                ForEach-Object { $_.FullName }
+            )
+            Write-Output "::error title=installer shortcut::no shortcut at the expected paths. Found: $($seen -join ' | ')"
+            exit 1
+          }
+
+          $arp = @(
+            Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+                             "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*" `
+                             -ErrorAction SilentlyContinue |
+              Where-Object { $_.DisplayName -eq "Liquid Glass Hardware Monitoring" }
+          )
+          if (-not $arp) {
+            Write-Output "::error title=installer registration::no uninstall entry for the product name"
+            exit 1
+          }
+          # Catches a /DAppVersion that stopped reaching the script: the setup
+          # would still compile, just labelled 0.0.0 in 设置 → 应用.
+          if ($arp[0].DisplayVersion -ne $version) {
+            Write-Output "::error title=installer version::uninstall entry says $($arp[0].DisplayVersion), csproj says $version"
+            exit 1
+          }
+
+          $u = Start-Process -FilePath (Join-Path $dir "unins000.exe") -PassThru `
+               -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          if (-not $u.WaitForExit(180000)) { $u.Kill(); throw "uninstall hung for 180s" }
+          if ($u.ExitCode -ne 0) { throw "uninstall exited with $($u.ExitCode)" }
+
+          # The uninstaller deletes the rest of {app} first and removes its own
+          # files last, so the directory can outlive the process by a moment.
+          # Poll instead of sleeping a fixed 2s, which is a race on a loaded
+          # runner.
+          for ($i = 0; $i -lt 40 -and (Test-Path $dir); $i++) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path $dir) {
+            Write-Output "::error title=installer cleanup::uninstall left files behind: $((Get-ChildItem $dir -Recurse | Select-Object -ExpandProperty Name) -join ', ')"
+            exit 1
+          }
+          Write-Output "install/uninstall round trip ok (version $version)"

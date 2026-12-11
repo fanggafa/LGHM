@@ -37,7 +37,7 @@ git commit -m "feat: 简述改动"
 git push -u origin feat/my-feature
 ```
 
-然后在 GitHub 上开 Pull Request，等待 CI 通过。CI 共六个任务：
+然后在 GitHub 上开 Pull Request，等待 CI 通过。CI 共七个任务：
 
 | 任务 | 内容 |
 | --- | --- |
@@ -47,6 +47,7 @@ git push -u origin feat/my-feature
 | `driver` | 在干净 runner 上真正跑一次 `--install-driver`，验证静默安装可用（会装上内核驱动，因此**不是**必需检查） |
 | `build` | `-warnaserror` 构建，并校验 exe 内嵌的清单 |
 | `package` | 发布单文件，体积上限 24 MB，输出 SHA256 并上传产物 |
+| `installer` | 编译 Inno Setup 安装包，再静默装进**带空格的目录**、校验快捷方式与卸载项、静默卸载并确认目录清空 |
 
 ## 本地验证
 
@@ -111,6 +112,48 @@ $env:LGM_UPDATE_STATE = "downloading"; $env:LGM_UPDATE_PROGRESS = "62"
 
 替换之所以能在程序运行时完成，是因为 Windows 允许重命名正在运行的 exe（`FILE_SHARE_DELETE`），
 只禁止删除或覆盖它。改动这段逻辑时别换成「先删后拷」，那样在运行中就一定会失败。
+
+## 安装包
+
+安装包由 `installer\LiquidGlassMon.iss` 描述，**不要手写第二套打包规则**：版本号、产物路径、
+图标都由 `build.ps1` 通过 `/D` 传进去，CI 与 Release 走的是同一条路径。
+
+```powershell
+winget install JRSoftware.InnoSetup       # 只需要 ISCC.exe，IDE 用不上
+.\build.ps1 -Installer                    # -> dist\LiquidGlassMon-Setup.exe
+.\build.ps1 -Installer -Iscc "D:\Tools\Inno Setup 6\ISCC.exe"   # 非默认安装位置
+```
+
+验证（**必须用提权的终端**，正式包要求管理员权限，会弹 UAC）：
+
+```powershell
+$dir = "$env:TEMP\LG Test Dir"     # 带空格，顺带验证引号处理
+Start-Process .\dist\LiquidGlassMon-Setup.exe -Wait -ArgumentList `
+  "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=`"$dir`""
+Test-Path "$dir\unins000.exe"       # True
+Start-Process "$dir\unins000.exe" -Wait -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES"
+Test-Path $dir                      # False
+```
+
+几个容易踩的点：
+
+- 运行中的 exe 不能被删除，所以脚本在 `PrepareToInstall` 里先 `taskkill` 掉旧实例；
+  去掉这段，覆盖安装会在最后一步报「文件正在使用」
+- 安装包按机器级写入（`PrivilegesRequired=admin`），卸载项落在 `HKLM`；用 `PrivilegesRequired=lowest`
+  编出来的测试包会写 `HKCU`，验证卸载项时别找错位置
+- `/DIR` 与目录页写的是同一个值，路径里有空格时如果不加引号，Inno 会把后半截当成另一个参数
+
+## 应用图标
+
+`src\LiquidGlassMon\Resources\lghm.ico` 是**生成物**，不要用外部工具改：
+
+```powershell
+.\dist\LiquidGlassMon.exe --make-icon src\LiquidGlassMon\Resources\lghm.ico
+```
+
+它调用的就是面板左上角那个 `Brand.Mark()`，一次画出 16 到 256 共九个尺寸，所以 Explorer、
+快捷方式、安装向导和面板里看到的是同一份绘制。改完 `Mark()`（配色、圆角、字母排布）要重新生成并
+提交，否则图标会和界面不一致。32 px 以下会自动省略字母，那是刻意的：四个字母在那个尺寸只会糊。
 
 ## 提交信息
 
