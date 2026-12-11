@@ -3,7 +3,7 @@
 ; 不单独维护第二套打包规则：版本号、产物路径、图标全部由 build.ps1 传入，
 ; 而 build.ps1 又是 CI / Release 唯一的出包入口。
 ;
-;   ISCC.exe /DAppVersion=0.7.0 ^
+;   ISCC.exe /DAppVersion=0.8.0 ^
 ;            /DSourceExe=...\dist\LGHM.exe ^
 ;            /DOutDir=...\dist ^
 ;            /DIconFile=...\src\LGHM\Resources\lghm.ico ^

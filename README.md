@@ -4,17 +4,18 @@ Windows 系统托盘常驻的硬件监控面板，**iOS 26 液态玻璃**风格�
 全称 **Liquid Glass Hardware Monitoring**，项目名与可执行文件均为 **LGHM**。
 
 无边框、逐像素透明、真实玻璃质感；CPU / GPU / 内存 / 磁盘 / 网络 / Ping / 温度 / 风扇一目了然。
+默认**亮色玻璃**，设置页可一键切到**暗色玻璃**，弹层同步换色；两套主题共用同一套字号与对比度。
 
 [![Release](https://img.shields.io/github/v/release/fanggafa/LGHM)](https://github.com/fanggafa/LGHM/releases/latest)
 [![License](https://img.shields.io/github/license/fanggafa/LGHM)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-blue)](https://github.com/fanggafa/LGHM)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)](https://dotnet.microsoft.com/)
 
-![面板](docs/panel.png?v=6)
+![面板](docs/panel.png?v=7)
 
 | 硬件详情 | 进程管理 | 设置 |
 | --- | --- | --- |
-| ![硬件详情](docs/details.png?v=6) | ![进程管理](docs/processes.png?v=6) | ![设置](docs/settings_sheet.png?v=6) |
+| ![硬件详情](docs/details.png?v=7) | ![进程管理](docs/processes.png?v=7) | ![设置](docs/settings_sheet.png?v=7) |
 
 ---
 
@@ -224,10 +225,11 @@ UAC 只弹一次，之后温度、功耗、风扇全部可用：
 
 设置页点面板齿轮图标或托盘右键菜单打开：
 
-![设置](docs/settings_sheet.png?v=6)
+![设置](docs/settings_sheet.png?v=7)
 
 | 项目 | 范围 | 说明 |
 | --- | --- | --- |
+| 外观主题 | 亮色 / 暗色 | 默认亮色，点选即时生效，已打开的窗口同步重绘 |
 | 玻璃不透明度 | 40 % – 100 % | 越低越透 |
 | 采样间隔 | 0.5 – 5.0 秒 | 采样周期，间隔越大空闲 CPU 越低 |
 | 开机自动启动 | 开 / 关 | 写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |

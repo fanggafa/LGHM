@@ -1,6 +1,7 @@
-// The tray panel. Layout mirrors the reference sensor sheet: a score header,
-// a three-column machine strip, two ring gauges, then hairline-separated blocks
-// for CPU / GPU / RAM / network / disk / processes, each with a live sparkline.
+// The tray panel. Layout follows the iOS control centre: a header, two hero
+// cards, then three grouped glass cards (performance / resources / processes).
+// The six bare text blocks of 0.7.0 are gone - dense rows sitting directly on
+// the body were the main reason the panel read as a terminal.
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
@@ -9,7 +10,7 @@ namespace LGHM;
 internal sealed class PanelView
 {
     public float Scale { get; set; } = 1f;
-    public int OpacityPercent { get; set; } = 96;
+    public int OpacityPercent { get; set; } = 88;
     public Inventory Info { get; set; } = new();
     public Snapshot Snap { get; set; } = new();
 
@@ -56,7 +57,7 @@ internal sealed class PanelView
         int m = Theme.ShadowMargin;
         var body = new RectangleF(m, m, w - m * 2, h - m * 2);
 
-        Glass.OuterShadow(g, body, S(Theme.RadiusOuter), (int)(m * 0.85f), 110);
+        Glass.OuterShadow(g, body, S(Theme.RadiusOuter), (int)(m * 0.85f), 80);
         Glass.Body(g, body, S(Theme.RadiusOuter), OpacityPercent);
 
         Hits.Clear();
@@ -74,8 +75,8 @@ internal sealed class PanelView
 
     private int Paint(Graphics? g)
     {
-        // Measurement pass: same code path, no drawing, so height can never drift
-        // from what is painted.
+        // Measurement pass: same code path, no drawing, so height can never
+        // drift from what is painted.
         if (g is null)
         {
             var probe = new Bitmap(1, 1);
@@ -93,17 +94,41 @@ internal sealed class PanelView
         float y = body.Y + pad;
 
         y = PaintHeader(g, x, y, w);
-        y = PaintMachineCard(g, x, y + S(9), w);
-        y = PaintGauges(g, x, y + S(9), w);
-
-        y = PaintCpuBlock(g, x, y + S(11), w);
-        y = PaintGpuBlock(g, x, y + S(11), w);
-        y = PaintRamBlock(g, x, y + S(11), w);
-        y = PaintNetBlock(g, x, y + S(11), w);
-        y = PaintDiskBlock(g, x, y + S(11), w);
-        y = PaintProcessBlock(g, x, y + S(11), w);
+        y = PaintMachineCard(g, x, y + S(13), w);
+        y = PaintGroup(g, x, y + S(15), w, Theme.AccentCyan, PaintPerfInner);
+        y = PaintGroup(g, x, y + S(15), w, Theme.AccentGreen, PaintResourceInner);
+        y = PaintGroup(g, x, y + S(15), w, Theme.AccentPurple, PaintProcInner);
 
         return (int)(y + pad - body.Y);
+    }
+
+    /// <summary>
+    /// Measures the inner content on a throwaway surface, paints the glass card
+    /// first, then paints the content at the same coordinates. Both passes use
+    /// identical coordinates, so hit rectangles and the measured height always
+    /// agree with what is actually drawn.
+    /// </summary>
+    private float PaintGroup(Graphics g, float x, float y, float w, Color accent,
+                             Func<Graphics, float, float, float, float> inner)
+    {
+        // Content is inset from the card outline. Without this, labels and
+        // progress bars sat exactly on the rounded border and read as
+        // overlapping frames.
+        float inset = S(16);
+        float cx = x + inset, cw = w - inset * 2;
+        float contentY = y + S(15);
+        float bottom;
+        using (var probe = new Bitmap(1, 1))
+        using (var pg = Graphics.FromImage(probe))
+        {
+            Glass.Prepare(pg);
+            bottom = inner(pg, cx, contentY, cw);
+        }
+
+        float h = Math.Max(S(56), bottom - y + S(15));
+        Glass.Card(g, new RectangleF(x, y, w, h), S(Theme.RadiusCard), accent);
+        inner(g, cx, contentY, cw);
+        return y + h;
     }
 
     // ---------------------------------------------------------------- header
@@ -114,7 +139,6 @@ internal sealed class PanelView
         // name, and a word in 14 px bold was the least distinctive part of the
         // panel. The clock and the "管理员权限" tag are gone too - the elevation
         // state is only worth mentioning when it is wrong.
-        // 5 buttons at 25 + 5 px each sit on the right; the name stops there.
         Brand.Lockup(g, x, y + S(1), S(36), S(13), w - S(160));
 
         float bs = S(25);
@@ -137,13 +161,13 @@ internal sealed class PanelView
     {
         if (hover)
         {
-            using var fill = new SolidBrush(Color.FromArgb(52, 255, 255, 255));
+            using var fill = new SolidBrush(Theme.HoverFill);
             g.FillEllipse(fill, x, y, size, size);
-            using var edge = new Pen(Color.FromArgb(150, 255, 255, 255), 1);
+            using var edge = new Pen(Theme.HoverEdge, 1);
             g.DrawEllipse(edge, x, y, size, size);
         }
 
-        var color = hover ? Theme.TextPrimary : Color.FromArgb(235, 205, 212, 220);
+        var color = hover ? Theme.TextPrimary : Theme.ButtonIdle;
         float cx = x + size / 2f, cy = y + size / 2f;
         using var pen = new Pen(color, Math.Max(1, S(1.4f))) { StartCap = LineCap.Round, EndCap = LineCap.Round };
 
@@ -193,8 +217,10 @@ internal sealed class PanelView
         float padx = S(14);
         float inner = w - padx * 2;
 
-        var lab = Theme.Font(S(9));
-        var val = Theme.Font(S(11));
+        // Bold, mid-contrast labels: the old 9 px TextFaint labels disappeared
+        // on the translucent card once the wallpaper showed through.
+        var lab = Theme.Font(S(10), FontStyle.Bold);
+        var val = Theme.Font(S(11.5f));
 
         string os = string.IsNullOrEmpty(Info.OsText) ? OsShort() : Info.OsText;
         string uptime = Snap.UptimeHours > 0 ? Theme.Uptime(Snap.UptimeHours) : "--";
@@ -202,17 +228,15 @@ internal sealed class PanelView
         // Two rows instead of three columns: the board name is the longest
         // string on this card ("TUF GAMING B660M-PLUS WIFI D4") and a third of
         // the width was never enough for it.
-        Glass.Text(g, "系统", lab, Theme.TextFaint, x + padx, y + S(11));
-        Glass.Text(g, Theme.Fit(g, os, val, inner * 0.68f), val, Theme.TextPrimary, x + padx, y + S(26));
+        Glass.Text(g, "系统", lab, Theme.TextMuted, x + padx, y + S(11));
+        Glass.Text(g, Theme.Fit(g, os, val, inner * 0.68f), val, Theme.TextPrimary, x + padx, y + S(30));
 
         float labW = Glass.Width(g, "已运行", lab);
-        Glass.Text(g, "已运行", lab, Theme.TextFaint, x + w - padx - labW, y + S(11));
+        Glass.Text(g, "已运行", lab, Theme.TextMuted, x + w - padx - labW, y + S(11));
         float valW = Glass.Width(g, uptime, val);
-        Glass.Text(g, uptime, val, Theme.TextPrimary, x + w - padx - valW, y + S(26));
+        Glass.Text(g, uptime, val, Theme.TextPrimary, x + w - padx - valW, y + S(30));
 
-        Glass.Hairline(g, x + padx, y + S(47), x + w - padx);
-
-        Glass.Text(g, "主板", lab, Theme.TextFaint, x + padx, y + S(56));
+        Glass.Text(g, "主板", lab, Theme.TextMuted, x + padx, y + S(56));
         Glass.Text(g, Theme.Fit(g, BoardShort(), val, inner), val, Theme.TextPrimary, x + padx, y + S(71));
 
         // Only worth a line when it is wrong: the manifest requests elevation,
@@ -220,7 +244,7 @@ internal sealed class PanelView
         // temperature reads "--".
         if (!Snap.Elevated)
         {
-            Glass.Text(g, "未以管理员运行 · 温度与风扇不可读", Theme.Font(S(9.5f)),
+            Glass.Text(g, "未以管理员运行 · 温度与风扇不可读", Theme.Font(S(10)),
                 Theme.AccentOrange, x + S(2), y + h + S(5));
             return y + h + S(17);
         }
@@ -230,60 +254,108 @@ internal sealed class PanelView
 
     // ---------------------------------------------------------------- gauges
 
-    private float PaintGauges(Graphics g, float x, float y, float w)
-    {
-        float h = S(112);
-        var rect = new RectangleF(x, y, w, h);
-        Glass.Card(g, rect, S(Theme.RadiusCard), Theme.AccentCyan, 226);
-
-        float half = w / 2f;
-        PaintGauge(g, x + half / 2f, y + S(58), Snap.CpuLoad, Theme.AccentCyan,
-            "CPU 占用", Snap.CpuTemp);
-        PaintGauge(g, x + half + half / 2f, y + S(58), Snap.GpuLoad, Theme.AccentOrange,
-            "GPU 占用", Snap.GpuTemp);
-
-        using var sep = new Pen(Theme.Hairline, 1);
-        g.DrawLine(sep, x + half, y + S(18), x + half, y + h - S(18));
-
-        return y + h;
-    }
-
     private void PaintGauge(Graphics g, float cx, float cy, double? load, Color accent,
                             string caption, double? temp)
     {
-        var cap = Theme.Font(S(10));
+        var cap = Theme.Font(S(10.5f), FontStyle.Bold);
         float cw = Glass.Width(g, caption, cap);
-        Glass.Text(g, caption, cap, Theme.TextSecondary, cx - cw / 2f, cy - S(47));
+        Glass.Text(g, caption, cap, Theme.TextSecondary, cx - cw / 2f, cy - S(52));
 
         double frac = (load ?? 0) / 100.0;
-        Glass.Donut(g, new PointF(cx, cy), S(26), S(5.5f), frac, accent,
+        Glass.Donut(g, new PointF(cx, cy), S(22), S(5), frac, accent,
             load is null ? "--" : $"{load.Value:0.#}%");
 
         string text = temp is double t ? $"{t:0}°C" : "--";
-        var f = Theme.Font(S(10.5f));
+        var f = Theme.Font(S(11), FontStyle.Bold);
         float tw = Glass.Width(g, text, f);
-        Glass.Text(g, text, f, Theme.TempColor(temp), cx - tw / 2f, cy + S(33));
+        Glass.Text(g, text, f, Theme.TempColor(temp), cx - tw / 2f, cy + S(30));
     }
 
-    // ------------------------------------------------------------ cpu block
+    // ------------------------------------------------------- performance card
 
-    private float PaintCpuBlock(Graphics g, float x, float y, float w)
+    private float PaintPerfInner(Graphics g, float x, float y, float w)
     {
-        float y0 = y;
+        // Occupancy dials now share the CPU/GPU card. Two separate cards left a
+        // large empty gap between them and duplicated the rounded rim.
+        float half = w / 2f;
+        float cy = y + S(54);
+        PaintGauge(g, x + half / 2f, cy, Snap.CpuLoad, Theme.AccentCyan, "CPU 占用", Snap.CpuTemp);
+        PaintGauge(g, x + half + half / 2f, cy, Snap.GpuLoad, Theme.AccentOrange, "GPU 占用", Snap.GpuTemp);
+        using (var sep = new Pen(Theme.Hairline, 1))
+            g.DrawLine(sep, x + half, y + S(10), x + half, y + S(92));
+        // The temperature captions bottom out at y+98; the section title starts
+        // at y+108. Without that gap the two text baselines used to collide.
+        y += S(108);
+
         y = SectionTitle(g, x, y, w, "cpu", "处理器", Snap.CpuName, Theme.AccentCyan, CpuHist, 0, 100);
 
         string clock = Snap.CpuClockMhz is double mhz ? $"{mhz / 1000.0:0.00} GHz" : "--";
         string power = Snap.CpuPower is double p ? $"{p:0.0} W" : "--";
         string fan = Snap.FanCpu is double f ? $"{f:0} RPM" : NoSensorText();
-
-        // A dash invites the question "why?" - name the cause instead.
         string cpuTemp = Snap.CpuTemp is null ? NoSensorText() : Theme.Temp(Snap.CpuTemp);
-        y = Row(g, x, y, w, "温度", cpuTemp, Theme.TempColor(Snap.CpuTemp));
-        y = Row(g, x, y, w, "频率", clock, Theme.TextSecondary);
-        y = Row(g, x, y, w, "功耗", power, Theme.TextSecondary);
-        y = Row(g, x, y, w, "风扇", fan, Theme.TextSecondary, last: true);
+        y = MetricGrid(g, x, y, w, new[]
+        {
+            ("温度", cpuTemp, Theme.TempColor(Snap.CpuTemp)),
+            ("频率", clock, Theme.TextPrimary),
+            ("功耗", power, Theme.TextPrimary),
+            ("风扇", fan, Theme.TextPrimary),
+        });
 
+        y += S(14);
+        y = SectionTitle(g, x, y, w, "gpu", "显卡", ShortGpuName(), Theme.AccentOrange, GpuHist, 0, 100);
+        y = MetricGrid(g, x, y, w, new[]
+        {
+            ("温度", Theme.Temp(Snap.GpuTemp), Theme.TempColor(Snap.GpuTemp)),
+            ("核心频率", Snap.GpuClockMhz is double gc ? $"{gc:0} MHz" : "--", Theme.TextPrimary),
+            ("显存频率", Snap.GpuMemClockMhz is double gm ? $"{gm:0} MHz" : "--", Theme.TextPrimary),
+            ("功耗", Snap.GpuPower is double gp ? $"{gp:0} W" : "--", Theme.TextPrimary),
+        });
+
+        // dedicated VRAM, laid out like the reference "独立显存" block
+        y += S(12);
+        double usedMb = Snap.GpuMemUsedMb ?? 0;
+        double totalMb = Snap.GpuMemTotalMb ?? 0;
+        double frac = totalMb > 0 ? usedMb / totalMb : 0;
+
+        var small = Theme.Font(S(10.5f));
+        string label = totalMb > 0 ? $"{usedMb / 1024:0.0} / {totalMb / 1024:0.0} GB" : "无传感器";
+        float lw = Glass.Width(g, label, small);
+        Glass.Text(g, label, small, Theme.TextSecondary, x + w - lw, y);
+
+        string used = totalMb > 0 ? $"显存占用 {frac * 100:0.#}%" : "显存占用";
+        Glass.Text(g, used, small, Theme.TextMuted, x, y);
+
+        y += S(23);
+        Glass.Bar(g, new RectangleF(x, y, w, S(6)), frac, Theme.AccentOrange);
+        y += S(9);
         return y;
+    }
+
+    /// <summary>
+    /// A 2-column metric grid. The old label-left / value-right rows left the
+    /// whole middle of the card blank; stacking a small label over a large value
+    /// in half-width cells fills the width and reads like a control-centre tile.
+    /// </summary>
+    private float MetricGrid(Graphics g, float x, float y, float w,
+                             (string Label, string Value, Color Color)[] items)
+    {
+        float gap = S(12);
+        float cw = (w - gap) / 2f;
+        float cellH = S(44);
+        var lab = Theme.Font(S(10), FontStyle.Bold);
+        var val = Theme.Font(S(12.5f), FontStyle.Bold);
+        for (int i = 0; i < items.Length; i++)
+        {
+            float cx = x + (i % 2) * (cw + gap);
+            float cy = y + (i / 2) * cellH;
+            var cell = new RectangleF(cx - S(6), cy - S(4), cw + S(10), cellH - S(5));
+            using (var cp = Glass.RoundRect(cell, S(9)))
+            using (var cb = new SolidBrush(Theme.MetricCell))
+                g.FillPath(cb, cp);
+            Glass.Text(g, items[i].Label, lab, Theme.TextMuted, cx, cy);
+            Glass.Text(g, items[i].Value, val, items[i].Color, cx, cy + S(18));
+        }
+        return y + cellH * ((items.Length + 1) / 2);
     }
 
     /// <summary>
@@ -299,41 +371,9 @@ internal sealed class PanelView
         _ => Snap.Elevated ? "无传感器" : "需管理员权限",
     };
 
-    // ------------------------------------------------------------ gpu block
+    // --------------------------------------------------------- resource card
 
-    private float PaintGpuBlock(Graphics g, float x, float y, float w)
-    {
-        y = SectionTitle(g, x, y, w, "gpu", "显卡", ShortGpuName(), Theme.AccentOrange, GpuHist, 0, 100);
-
-        y = Row(g, x, y, w, "温度", Theme.Temp(Snap.GpuTemp), Theme.TempColor(Snap.GpuTemp));
-        y = Row(g, x, y, w, "核心频率", Snap.GpuClockMhz is double gc ? $"{gc:0} MHz" : "--", Theme.TextSecondary);
-        y = Row(g, x, y, w, "显存频率", Snap.GpuMemClockMhz is double gm ? $"{gm:0} MHz" : "--", Theme.TextSecondary);
-        y = Row(g, x, y, w, "功耗", Snap.GpuPower is double gp ? $"{gp:0} W" : "--", Theme.TextSecondary, last: true);
-
-        // dedicated VRAM, laid out like the reference "独立显存" block
-        y += S(7);
-        double usedMb = Snap.GpuMemUsedMb ?? 0;
-        double totalMb = Snap.GpuMemTotalMb ?? 0;
-        double frac = totalMb > 0 ? usedMb / totalMb : 0;
-
-        var small = Theme.Font(S(10));
-        string label = totalMb > 0 ? $"{usedMb / 1024:0.0} / {totalMb / 1024:0.0} GB" : "无传感器";
-        float lw = Glass.Width(g, label, small);
-        Glass.Text(g, label, small, Theme.TextMuted, x + w - lw, y);
-
-        string used = totalMb > 0 ? $"显存占用 {frac * 100:0.#}%" : "显存占用";
-        Glass.Text(g, used, small, Theme.TextSecondary, x, y);
-
-        y += S(15);
-        Glass.Bar(g, new RectangleF(x, y, w, S(6)), frac, Theme.AccentOrange);
-        y += S(6);
-
-        return y;
-    }
-
-    // ------------------------------------------------------------ ram block
-
-    private float PaintRamBlock(Graphics g, float x, float y, float w)
+    private float PaintResourceInner(Graphics g, float x, float y, float w)
     {
         string spec = string.Join(" · ", new[]
         {
@@ -341,12 +381,12 @@ internal sealed class PanelView
             string.IsNullOrEmpty(Info.RamSpeed) ? "" : Info.RamSpeed + "MHz",
         }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
-        y = SectionTitle(g, x, y + S(4), w, "ram", "物理内存", spec, Theme.AccentGreen, RamHist, 0, 100);
+        y = SectionTitle(g, x, y, w, "ram", "物理内存", spec, Theme.AccentGreen, RamHist, 0, 100);
 
         double used = Snap.RamUsedGb ?? 0, total = Snap.RamTotalGb ?? 0;
         double frac = total > 0 ? used / total : 0;
 
-        var small = Theme.Font(S(10));
+        var small = Theme.Font(S(10.5f));
         string numbers = total > 0 ? $"{used:0.0} / {total:0.0} GB" : "--";
         float nw = Glass.Width(g, numbers, small);
         Glass.Text(g, numbers, small, Theme.TextPrimary, x + w - nw, y);
@@ -354,24 +394,15 @@ internal sealed class PanelView
         string pct = total > 0 ? $"占用 {frac * 100:0.#}%" : "占用";
         Glass.Text(g, pct, small, Theme.TextMuted, x, y);
 
-        y += S(15);
+        y += S(23);
         Glass.Bar(g, new RectangleF(x, y, w, S(6)), frac, Theme.AccentGreen);
-        y += S(6);
+        y += S(9);
 
-        return y;
-    }
-
-    // ------------------------------------------------------------ net block
-
-    private float PaintNetBlock(Graphics g, float x, float y, float w)
-    {
-        string spec = Snap.NetName;
-        y = SectionTitle(g, x, y + S(4), w, "net", "网络", spec, Theme.AccentTeal, NetHist,
+        y += S(14);
+        y = SectionTitle(g, x, y, w, "net", "网络", Snap.NetName, Theme.AccentTeal, NetHist,
             0, Math.Max(64, _netPeak * 1.35));
 
-        var val = Theme.Font(S(11.5f));
-        var small = Theme.Font(S(10));
-
+        var val = Theme.Font(S(12), FontStyle.Bold);
         string down = "↓ " + Theme.Rate(Snap.NetDownBps);
         string up = "↑ " + Theme.Rate(Snap.NetUpBps);
         Glass.Text(g, down, val, Theme.TextPrimary, x, y);
@@ -381,25 +412,19 @@ internal sealed class PanelView
         float pw = Glass.Width(g, ping, small);
         Glass.Text(g, ping, small, Theme.TextMuted, x + w - pw, y + S(2));
 
-        y += S(19);
-        return y;
-    }
+        y += S(21);
+        y += S(14);
 
-    // ------------------------------------------------------------ disk block
+        y = SectionTitle(g, x, y, w, "disk", "存储", Snap.DiskName, Theme.AccentBlue, null);
 
-    private float PaintDiskBlock(Graphics g, float x, float y, float w)
-    {
-        y = SectionTitle(g, x, y + S(4), w, "disk", "存储", Snap.DiskName, Theme.AccentBlue, null);
+        double free = Snap.DiskFreeGb ?? 0, diskTotal = Snap.DiskTotalGb ?? 0;
+        double diskUsed = Math.Max(0, diskTotal - free);
+        double diskFrac = diskTotal > 0 ? diskUsed / diskTotal : 0;
 
-        double free = Snap.DiskFreeGb ?? 0, total = Snap.DiskTotalGb ?? 0;
-        double used = Math.Max(0, total - free);
-        double frac = total > 0 ? used / total : 0;
-
-        var small = Theme.Font(S(10));
-        string numbers = total > 0
-            ? $"已用 {used:0.#} GB / {total:0.#} GB · 剩余 {free:0.#} GB"
+        string diskNumbers = diskTotal > 0
+            ? $"已用 {diskUsed:0.#} GB / {diskTotal:0.#} GB · 剩余 {free:0.#} GB"
             : "--";
-        Glass.Text(g, numbers, small, Theme.TextMuted, x, y);
+        Glass.Text(g, diskNumbers, small, Theme.TextSecondary, x, y);
 
         string temp = Snap.DiskTemp is double t ? $"{t:0}°C" : "";
         if (!string.IsNullOrEmpty(temp))
@@ -408,43 +433,43 @@ internal sealed class PanelView
             Glass.Text(g, temp, small, Theme.TempColor(Snap.DiskTemp), x + w - tw, y);
         }
 
-        y += S(16);
-        Glass.Bar(g, new RectangleF(x, y, w, S(5)), frac, Theme.AccentBlue);
-        y += S(5);
+        y += S(23);
+        Glass.Bar(g, new RectangleF(x, y, w, S(6)), diskFrac, Theme.AccentBlue);
+        y += S(9);
         return y;
     }
 
-    // -------------------------------------------------------- process block
+    // --------------------------------------------------------- process card
 
-    private float PaintProcessBlock(Graphics g, float x, float y, float w)
+    private float PaintProcInner(Graphics g, float x, float y, float w)
     {
-        y = SectionTitle(g, x, y + S(4), w, "proc", "高占用进程",
+        y = SectionTitle(g, x, y, w, "proc", "高占用进程",
             Snap.Processes.Count > 1 ? "按内存排序" : "", Theme.AccentPurple, null);
 
-        var head = Theme.Font(S(9.5f));
-        var body = Theme.Font(S(11));
+        var head = Theme.Font(S(10), FontStyle.Bold);
+        var body = Theme.Font(S(11.5f));
 
         Glass.Text(g, "内存", head, Theme.TextMuted, x + w - S(64), y, Glass.Right);
         Glass.Text(g, "% CPU", head, Theme.TextMuted, x + w - S(12), y, Glass.Right);
-        y += S(16);
+        y += S(18);
 
-        // Always reserve five rows so the measured height matches the painted
+        // Always reserve three rows so the measured height matches the painted
         // height even before the first sample arrives.
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 3; i++)
         {
             if (i >= Snap.Processes.Count)
             {
-                y += S(20);
+                y += S(26);
                 continue;
             }
 
             var p = Snap.Processes[i];
-            var rect = new RectangleF(x, y - S(2), w, S(20));
+            var rect = new RectangleF(x, y - S(2), w, S(26));
             Hits["proc:" + i] = rect;
 
             if (Hover == "proc:" + i)
             {
-                using var hover = new SolidBrush(Color.FromArgb(22, 255, 255, 255));
+                using var hover = new SolidBrush(Theme.HoverFill);
                 g.FillRectangle(hover, rect);
             }
 
@@ -459,7 +484,7 @@ internal sealed class PanelView
             float cw = Glass.Width(g, cpu, body);
             Glass.Text(g, cpu, body, Theme.TextSecondary, x + w - S(62) + (S(50) - cw), y);
 
-            y += S(20);
+            y += S(26);
         }
 
         return y - S(2);
@@ -472,35 +497,22 @@ internal sealed class PanelView
     {
         float iconSize = S(13);
         Glass.Icon(g, new RectangleF(x, y + S(4), iconSize, iconSize), icon, accent);
-        Glass.Text(g, title, Theme.Font(S(12), FontStyle.Bold), Theme.TextSecondary, x + S(20), y + S(1));
+        Glass.Text(g, title, Theme.Font(S(12.5f), FontStyle.Bold), Theme.TextPrimary, x + S(20), y + S(1));
 
-        float titleW = Glass.Width(g, title, Theme.Font(S(12), FontStyle.Bold));
+        float titleW = Glass.Width(g, title, Theme.Font(S(12.5f), FontStyle.Bold));
         float subX = x + S(20) + titleW + S(8);
         float subMax = w - (subX - x) - (hist is not null ? S(92) : S(4));
         if (!string.IsNullOrEmpty(subtitle) && subMax > S(30))
         {
-            string sub = Theme.Fit(g, subtitle, Theme.Font(S(10)), subMax);
-            Glass.Text(g, sub, Theme.Font(S(10)), Theme.TextMuted, subX, y + S(3));
+            string sub = Theme.Fit(g, subtitle, Theme.Font(S(10.5f)), subMax);
+            Glass.Text(g, sub, Theme.Font(S(10.5f)), Theme.TextSecondary, subX, y + S(3));
         }
 
         if (hist is not null)
             Glass.Sparkline(g, new RectangleF(x + w - S(86), y + S(2), S(86), S(15)),
                 hist.Values(), accent, min, max, fill: false);
 
-        return y + S(24);
-    }
-
-    private float Row(Graphics g, float x, float y, float w, string label, string value,
-                      Color valueColor, bool last = false)
-    {
-        Glass.Hairline(g, x, y + S(1), x + w);
-        Glass.Text(g, label, Theme.Font(S(11)), Theme.TextMuted, x, y + S(5));
-
-        var f = Theme.Font(S(11.5f));
-        float vw = Glass.Width(g, value, f);
-        Glass.Text(g, value, f, valueColor, x + w - vw, y + S(4));
-
-        return y + S(21);
+        return y + S(26);
     }
 
     /// <summary>Window coordinates map 1:1 to bitmap pixels, so no offset math here.</summary>
@@ -554,20 +566,20 @@ internal sealed class PanelView
         };
         if (string.IsNullOrEmpty(text)) return;
 
-        var f = Theme.Font(S(10));
+        var f = Theme.Font(S(10.5f), FontStyle.Bold);
         float tw = Glass.Width(g, text, f);
-        float w = tw + S(16), h = S(20);
+        float w = tw + S(16), h = S(22);
         float x = Math.Clamp(hit.X + hit.Width / 2 - w / 2, S(10), S(Theme.DesignWidth) - w - S(10));
         float y = hit.Bottom + S(6);
 
         var rect = new RectangleF(x, y, w, h);
         using (var p = Glass.RoundRect(rect, S(6)))
-        using (var b = new SolidBrush(Color.FromArgb(238, 18, 20, 26)))
+        using (var b = new SolidBrush(Theme.TooltipFill))
             g.FillPath(b, p);
         using (var p = Glass.RoundRect(rect, S(6)))
-        using (var pen = new Pen(Color.FromArgb(60, 255, 255, 255), 1))
+        using (var pen = new Pen(Theme.TooltipEdge, 1))
             g.DrawPath(pen, p);
 
-        Glass.Text(g, text, f, Theme.TextPrimary, x + S(8), y + S(4));
+        Glass.Text(g, text, f, Color.White, x + S(8), y + S(4));
     }
 }

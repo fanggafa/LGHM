@@ -9,7 +9,9 @@ namespace LGHM;
 
 internal sealed class AppSettings
 {
-    public int OpacityPercent { get; set; } = 96;
+    public int OpacityPercent { get; set; } = 88;
+    /// <summary>"light" or "dark"; drives Theme.SetMode on startup.</summary>
+    public string ThemeMode { get; set; } = "light";
     public double Interval { get; set; } = 1.0;
     public bool Autostart { get; set; }
     public string TrayField { get; set; } = "cpu_load";

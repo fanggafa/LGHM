@@ -172,6 +172,9 @@ internal static class Program
     private static void RenderToPng(string path, string which)
     {
         Theme.InitFontFamily();
+        // Design preview: LGHM_THEME=light|dark renders either material without
+        // a running app. The in-app switch reads AppSettings.ThemeMode.
+        Theme.SetMode(Environment.GetEnvironmentVariable("LGHM_THEME") ?? "light");
         using var sampler = new Sampler();
         // Three passes so CPU load, network rate and per-process CPU have a
         // previous sample, and Ping has had time to answer.
@@ -198,7 +201,9 @@ internal static class Program
                 bmp = new ProcessSheet { Scale = scale, Snap = snap }.Render();
                 break;
             case "settings":
-                var settings = new SettingsSheet { Scale = scale, Settings = AppSettings.Load() };
+                var loaded = AppSettings.Load();
+                loaded.ThemeMode = Theme.Mode;
+                var settings = new SettingsSheet { Scale = scale, Settings = loaded };
                 ApplyFakeUpdate(settings);
                 bmp = settings.Render();
                 break;

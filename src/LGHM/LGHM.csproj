@@ -36,7 +36,7 @@
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <DebugType>none</DebugType>
 
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
     <Product>LGHM</Product>
     <!-- The full name still has to be reachable from Explorer and 设置 → 应用,
          so it lives in the description fields rather than the product name. -->
