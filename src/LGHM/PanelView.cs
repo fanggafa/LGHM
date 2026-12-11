@@ -296,7 +296,7 @@ internal sealed class PanelView
         // its four readings stacked, not a 2x2 grid of mixed fields.
         float gap = S(16);
         float colW = (w - gap) / 2f;
-        float left = PaintDeviceColumn(g, x, y, colW, "cpu", "处理器", Snap.CpuName,
+        float left = PaintDeviceColumn(g, x, y, colW, "cpu", "处理器", ShortCpuName(),
             Theme.AccentCyan, new[]
             {
                 ("温度", cpuTemp, Theme.TempColor(Snap.CpuTemp)),
@@ -354,13 +354,15 @@ internal sealed class PanelView
         Glass.Text(g, Theme.Fit(g, subtitle, sub, w - S(20)), sub, Theme.TextMuted, x + S(20), y);
         y += S(22);
 
-        var lab = Theme.Font(S(10.5f), FontStyle.Bold);
-        var val = Theme.Font(S(12.5f), FontStyle.Bold);
+        // Labels and readings share one font and one baseline. The old
+        // 10.5pt label / 12.5pt value pairing made every right-hand number
+        // look bigger and sit higher than its own label.
+        var row = Theme.Font(S(11.5f), FontStyle.Bold);
         foreach (var it in items)
         {
-            Glass.Text(g, it.Label, lab, Theme.TextMuted, x, y);
-            float vw = Glass.Width(g, it.Value, val);
-            Glass.Text(g, it.Value, val, it.Color, x + w - vw, y - S(2));
+            Glass.Text(g, it.Label, row, Theme.TextMuted, x, y);
+            float vw = Glass.Width(g, it.Value, row);
+            Glass.Text(g, it.Value, row, it.Color, x + w - vw, y);
             y += S(28);
         }
         return y - S(6);
@@ -558,7 +560,61 @@ internal sealed class PanelView
         foreach (var prefix in new[] { "AMD Radeon ", "NVIDIA GeForce ", "Intel Arc ", "Intel " })
             if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             { name = name[prefix.Length..]; break; }
-        return name.Length > 18 ? name[..18] : name;
+        // No fixed cut: Fit() in PaintDeviceColumn trims only when the column
+        // is actually too narrow, so "RX 6650 XT" and "RTX 4090 Laptop GPU"
+        // keep their real model instead of a chopped prefix.
+        return name;
+    }
+
+    /// <summary>
+    /// "12th Gen Intel(R) Core(TM) i5-12400F" → "i5-12400F". The registry
+    /// brand string never fits a half-width column; ellipsising it only shows
+    /// the marketing words and hides the model, so keep the model token.
+    /// </summary>
+    private string ShortCpuName()
+    {
+        string name = Snap.CpuName;
+        if (string.IsNullOrEmpty(name)) name = Info.Cpu;
+        if (string.IsNullOrEmpty(name)) return "";
+
+        name = name.Replace("(R)", "").Replace("(TM)", "").Replace("(C)", "");
+        while (name.Contains("  ")) name = name.Replace("  ", " ");
+        name = name.Trim();
+
+        int ryzen = name.IndexOf("Ryzen", StringComparison.OrdinalIgnoreCase);
+        if (ryzen >= 0)
+        {
+            string[] tail = name[ryzen..].Split(' ');
+            return string.Join(" ", tail.Take(3));
+        }
+
+        foreach (string token in name.Split(' '))
+        {
+            string t = token.TrimEnd(',', '.');
+            if (IsCpuModel(t)) return t;
+        }
+
+        // No recognisable model: strip generation / clock / brand words rather
+        // than showing "12th Gen Intel Core(...".
+        int gen = name.IndexOf("Gen ", StringComparison.OrdinalIgnoreCase);
+        if (gen >= 0 && gen < 8) name = name[(gen + 4)..].Trim();
+        int at = name.IndexOf(" @ ", StringComparison.Ordinal);
+        if (at > 0) name = name[..at].Trim();
+        foreach (var prefix in new[] { "Intel Core ", "Intel ", "AMD " })
+            if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            { name = name[prefix.Length..]; break; }
+        return name;
+    }
+
+    private static bool IsCpuModel(string t)
+    {
+        if (t.Length < 4 || t.Length > 14) return false;
+        int digits = 0;
+        foreach (char ch in t) if (char.IsDigit(ch)) digits++;
+        if (digits < 3) return false;
+        char first = char.ToLowerInvariant(t[0]);
+        return (first == 'i' && t.Length > 1 && "3579".Contains(t[1]))
+            || char.IsDigit(first);
     }
 
     private void PaintTooltip(Graphics g, RectangleF hit)

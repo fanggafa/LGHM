@@ -2,13 +2,17 @@
 
 > **亮色字更清楚，处理器在左、显卡在右。** 全称仍是 **Liquid Glass Hardware Monitoring**。
 
-![panel](https://raw.githubusercontent.com/fanggafa/LGHM/main/docs/panel.png?v=8)
+![panel](https://raw.githubusercontent.com/fanggafa/LGHM/main/docs/panel.png?v=9)
 
 ## 这版修了什么
 
 - 亮色主题的小标签、次要信息之前太淡，现在把深墨色阶整体加深，正文 / 标题 / 标签都清晰
 - 性能卡从混合字段的 2×2 网格改成**左处理器、右显卡两栏**，每栏四项读数竖排，栏间有分隔线；
   卡片矮了约 86 px，不再是一大坨
+- 处理器名不再显示被截断的 `12th Gen Intel(R) Core(…`，改成**重点型号** `i5-12600KF`；
+  AMD 显示 `Ryzen 7 5800X`；显卡名也不再按 18 字符硬切
+- 两栏里标签和读数原本字号不同、数值还上移 2 px，看着「右边的字比左边大」；
+  现在统一 11.5pt Bold 同一基线
 - Releases 里不再出现 `LiquidGlassMon.exe`：那是给 0.6.0 更新器认文件名用的同字节别名，
   0.6.0 早已能升到 0.7.0 / 0.8.0，使命完成，删掉省 23 MB。现在只有
   `LGHM-Setup.exe`、`LGHM.exe`、`SHA256SUMS.txt` 三个产物
