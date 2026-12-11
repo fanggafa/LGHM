@@ -90,9 +90,9 @@ internal static class Theme
         ButtonIdle = Color.FromArgb(235, 46, 54, 68),
 
         TextPrimary = Color.FromArgb(255, 18, 22, 30),
-        TextSecondary = Color.FromArgb(255, 44, 52, 64),
-        TextMuted = Color.FromArgb(255, 78, 88, 102),
-        TextFaint = Color.FromArgb(255, 100, 110, 126),
+        TextSecondary = Color.FromArgb(255, 28, 34, 44),
+        TextMuted = Color.FromArgb(255, 50, 58, 72),
+        TextFaint = Color.FromArgb(255, 72, 82, 98),
 
         AccentGreen = Color.FromArgb(255, 22, 140, 74),
         AccentCyan = Color.FromArgb(255, 8, 126, 158),

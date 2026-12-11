@@ -83,7 +83,6 @@ jobs:
           name: LGHM-${{ needs.version.outputs.version }}
           path: |
             dist/LGHM.exe
-            dist/LiquidGlassMon.exe
             dist/LGHM-Setup.exe
             dist/SHA256SUMS.txt
           retention-days: 14
@@ -99,7 +98,6 @@ jobs:
           files: |
             dist/LGHM-Setup.exe
             dist/LGHM.exe
-            dist/LiquidGlassMon.exe
             dist/SHA256SUMS.txt
           generate_release_notes: false
         env:

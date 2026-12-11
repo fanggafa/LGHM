@@ -281,35 +281,41 @@ internal sealed class PanelView
         float cy = y + S(54);
         PaintGauge(g, x + half / 2f, cy, Snap.CpuLoad, Theme.AccentCyan, "CPU 占用", Snap.CpuTemp);
         PaintGauge(g, x + half + half / 2f, cy, Snap.GpuLoad, Theme.AccentOrange, "GPU 占用", Snap.GpuTemp);
-        using (var sep = new Pen(Theme.Hairline, 1))
+        using (var sep = new Pen(Theme.SubtleEdge, 1))
             g.DrawLine(sep, x + half, y + S(10), x + half, y + S(92));
         // The temperature captions bottom out at y+98; the section title starts
         // at y+108. Without that gap the two text baselines used to collide.
         y += S(108);
 
-        y = SectionTitle(g, x, y, w, "cpu", "处理器", Snap.CpuName, Theme.AccentCyan, CpuHist, 0, 100);
-
         string clock = Snap.CpuClockMhz is double mhz ? $"{mhz / 1000.0:0.00} GHz" : "--";
         string power = Snap.CpuPower is double p ? $"{p:0.0} W" : "--";
         string fan = Snap.FanCpu is double f ? $"{f:0} RPM" : NoSensorText();
         string cpuTemp = Snap.CpuTemp is null ? NoSensorText() : Theme.Temp(Snap.CpuTemp);
-        y = MetricGrid(g, x, y, w, new[]
-        {
-            ("温度", cpuTemp, Theme.TempColor(Snap.CpuTemp)),
-            ("频率", clock, Theme.TextPrimary),
-            ("功耗", power, Theme.TextPrimary),
-            ("风扇", fan, Theme.TextPrimary),
-        });
 
-        y += S(14);
-        y = SectionTitle(g, x, y, w, "gpu", "显卡", ShortGpuName(), Theme.AccentOrange, GpuHist, 0, 100);
-        y = MetricGrid(g, x, y, w, new[]
-        {
-            ("温度", Theme.Temp(Snap.GpuTemp), Theme.TempColor(Snap.GpuTemp)),
-            ("核心频率", Snap.GpuClockMhz is double gc ? $"{gc:0} MHz" : "--", Theme.TextPrimary),
-            ("显存频率", Snap.GpuMemClockMhz is double gm ? $"{gm:0} MHz" : "--", Theme.TextPrimary),
-            ("功耗", Snap.GpuPower is double gp ? $"{gp:0} W" : "--", Theme.TextPrimary),
-        });
+        // Left column is CPU, right column is GPU: one device per column with
+        // its four readings stacked, not a 2x2 grid of mixed fields.
+        float gap = S(16);
+        float colW = (w - gap) / 2f;
+        float left = PaintDeviceColumn(g, x, y, colW, "cpu", "处理器", Snap.CpuName,
+            Theme.AccentCyan, new[]
+            {
+                ("温度", cpuTemp, Theme.TempColor(Snap.CpuTemp)),
+                ("频率", clock, Theme.TextPrimary),
+                ("功耗", power, Theme.TextPrimary),
+                ("风扇", fan, Theme.TextPrimary),
+            });
+        float right = PaintDeviceColumn(g, x + colW + gap, y, colW, "gpu", "显卡", ShortGpuName(),
+            Theme.AccentOrange, new[]
+            {
+                ("温度", Theme.Temp(Snap.GpuTemp), Theme.TempColor(Snap.GpuTemp)),
+                ("核心频率", Snap.GpuClockMhz is double gc ? $"{gc:0} MHz" : "--", Theme.TextPrimary),
+                ("显存频率", Snap.GpuMemClockMhz is double gm ? $"{gm:0} MHz" : "--", Theme.TextPrimary),
+                ("功耗", Snap.GpuPower is double gp ? $"{gp:0} W" : "--", Theme.TextPrimary),
+            });
+        using (var sep = new Pen(Theme.SubtleEdge, 1))
+            g.DrawLine(sep, x + colW + gap / 2, y + S(4),
+                x + colW + gap / 2, Math.Max(left, right) - S(6));
+        y = Math.Max(left, right) + S(6);
 
         // dedicated VRAM, laid out like the reference "独立显存" block
         y += S(12);
@@ -332,30 +338,32 @@ internal sealed class PanelView
     }
 
     /// <summary>
-    /// A 2-column metric grid. The old label-left / value-right rows left the
-    /// whole middle of the card blank; stacking a small label over a large value
-    /// in half-width cells fills the width and reads like a control-centre tile.
+    /// One device as a vertical label/value list: CPU on the left, GPU on the
+    /// right, with a divider between them. No 2x2 grid, no mixed-field cells.
     /// </summary>
-    private float MetricGrid(Graphics g, float x, float y, float w,
-                             (string Label, string Value, Color Color)[] items)
+    private float PaintDeviceColumn(Graphics g, float x, float y, float w, string icon,
+        string title, string subtitle, Color accent,
+        (string Label, string Value, Color Color)[] items)
     {
-        float gap = S(12);
-        float cw = (w - gap) / 2f;
-        float cellH = S(44);
-        var lab = Theme.Font(S(10), FontStyle.Bold);
+        float iconSize = S(13);
+        Glass.Icon(g, new RectangleF(x, y + S(3), iconSize, iconSize), icon, accent);
+        Glass.Text(g, title, Theme.Font(S(12.5f), FontStyle.Bold), Theme.TextPrimary, x + S(20), y);
+        y += S(22);
+
+        var sub = Theme.Font(S(10));
+        Glass.Text(g, Theme.Fit(g, subtitle, sub, w - S(20)), sub, Theme.TextMuted, x + S(20), y);
+        y += S(22);
+
+        var lab = Theme.Font(S(10.5f), FontStyle.Bold);
         var val = Theme.Font(S(12.5f), FontStyle.Bold);
-        for (int i = 0; i < items.Length; i++)
+        foreach (var it in items)
         {
-            float cx = x + (i % 2) * (cw + gap);
-            float cy = y + (i / 2) * cellH;
-            var cell = new RectangleF(cx - S(6), cy - S(4), cw + S(10), cellH - S(5));
-            using (var cp = Glass.RoundRect(cell, S(9)))
-            using (var cb = new SolidBrush(Theme.MetricCell))
-                g.FillPath(cb, cp);
-            Glass.Text(g, items[i].Label, lab, Theme.TextMuted, cx, cy);
-            Glass.Text(g, items[i].Value, val, items[i].Color, cx, cy + S(18));
+            Glass.Text(g, it.Label, lab, Theme.TextMuted, x, y);
+            float vw = Glass.Width(g, it.Value, val);
+            Glass.Text(g, it.Value, val, it.Color, x + w - vw, y - S(2));
+            y += S(28);
         }
-        return y + cellH * ((items.Length + 1) / 2);
+        return y - S(6);
     }
 
     /// <summary>
