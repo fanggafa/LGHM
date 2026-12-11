@@ -2,7 +2,7 @@
 
 > **亮色字更清楚，处理器在左、显卡在右。** 全称仍是 **Liquid Glass Hardware Monitoring**。
 
-![panel](https://raw.githubusercontent.com/fanggafa/LGHM/main/docs/panel.png?v=11)
+![panel](https://raw.githubusercontent.com/fanggafa/LGHM/main/docs/panel.png?v=12)
 
 ## 这版修了什么
 
@@ -13,6 +13,7 @@
   圆盘区收紧，卡片又矮 16 px
 - 处理器名不再显示被截断的 `12th Gen Intel(R) Core(…`，改成**重点型号** `i5-12600KF`；
   AMD 显示 `Ryzen 7 5800X`；显卡名也不再按 18 字符硬切
+- 圆盘里的数字缩小到与内圈相称、刻度环加实，不再「细圈配粗大字」
 - 亮色字发虚不是颜色问题：文字落在半像素上被灰度抗锯齿抹开、`TextContrast` 过高让
   小字笔画糊在一起、字号偏小。现在文字坐标全部对齐整数像素，对比度按主题分开（亮色 1 / 暗色 5），
   字号整体上调约 8%

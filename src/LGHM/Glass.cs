@@ -227,7 +227,7 @@ internal static class Glass
             g.DrawEllipse(track, rect);
 
         // ticks around the ring
-        using (var tick = new Pen(Theme.WithAlpha(Theme.TextMuted, 70), 1f))
+        using (var tick = new Pen(Theme.WithAlpha(Theme.TextMuted, 105), 1.1f))
         {
             for (int i = 0; i < 36; i++)
             {
@@ -247,9 +247,12 @@ internal static class Glass
             g.DrawArc(arc, rect, -90f, (float)(360 * f));
         }
 
-        var big = Theme.Font(Math.Max(10f, radius * 0.56f), FontStyle.Bold);
+        // The old 0.56*radius font made "1.1%" wider than the inner ring
+        // (34px) and dwarfed the thin tick circle. Scale the number to the
+        // hole so ring and type read as one unit.
+        var big = Theme.Font(Math.Max(9f, radius * 0.42f), FontStyle.Bold);
         float w = Width(g, value, big);
-        Text(g, value, big, Theme.TextPrimary, center.X - w / 2f, center.Y - radius * 0.38f, Left);
+        Text(g, value, big, Theme.TextPrimary, center.X - w / 2f, center.Y - radius * 0.30f, Left);
     }
 
     // ---------------------------------------------------------------- icons
