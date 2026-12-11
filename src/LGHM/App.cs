@@ -44,6 +44,7 @@ internal sealed class App
     {
         Theme.InitFontFamily();
         _settings = AppSettings.Load();
+        Theme.SetMode(_settings.ThemeMode);
 
         // Invisible message-only window: owns the tray callbacks and the repaint
         // ticks, and survives the panel being closed and recreated.
@@ -248,6 +249,17 @@ internal sealed class App
         window?.Refresh();
     }
 
+    /// <summary>Repaint every live window. A theme change is global, so leaving
+    /// an already-open sheet on the old palette would look like a bug.</summary>
+    private void RepaintAll()
+    {
+        _panel?.Refresh();
+        _details?.Refresh();
+        _processes?.Refresh();
+        _settingsWindow?.Refresh();
+        _tray?.RefreshIcon();
+    }
+
     // --------------------------------------------------------------- sheets
 
     private void OpenDetails()
@@ -374,6 +386,7 @@ internal sealed class App
         var draft = new AppSettings
         {
             OpacityPercent = _settings.OpacityPercent,
+            ThemeMode = _settings.ThemeMode,
             Interval = _settings.Interval,
             Autostart = _settings.Autostart,
             TrayField = _settings.TrayField,
@@ -395,6 +408,13 @@ internal sealed class App
 
             if (key == "close" || key == "cancel")
             {
+                // Theme changes are live previews. Discarding the dialog must
+                // put the palette back, not leave the app half-switched.
+                if (!string.Equals(_settings.ThemeMode, Theme.Mode, StringComparison.OrdinalIgnoreCase))
+                {
+                    Theme.SetMode(_settings.ThemeMode);
+                    RepaintAll();
+                }
                 _settingsWindow?.Destroy();
                 _settingsWindow = null;
                 _settingsSheet = null;
@@ -415,20 +435,30 @@ internal sealed class App
             if (key == "save")
             {
                 _settings.OpacityPercent = draft.OpacityPercent;
+                _settings.ThemeMode = draft.ThemeMode;
                 _settings.Interval = draft.Interval;
                 _settings.Autostart = draft.Autostart;
                 _settings.TrayField = draft.TrayField;
                 _settings.Save();
 
+                Theme.SetMode(draft.ThemeMode);
                 _view.OpacityPercent = draft.OpacityPercent;
                 _sampler.Interval = draft.Interval;
                 if (_tray is not null) _tray.Style.Field = draft.TrayField;
                 AppSettings.ApplyAutostart(draft.Autostart, Environment.ProcessPath ?? "");
 
-                _panel?.Refresh();
                 _settingsWindow?.Destroy();
                 _settingsWindow = null;
                 _settingsSheet = null;
+                RepaintAll();
+                return;
+            }
+
+            if (key.StartsWith("theme:"))
+            {
+                draft.ThemeMode = key[6..];
+                Theme.SetMode(draft.ThemeMode);
+                RepaintAll();
                 return;
             }
 

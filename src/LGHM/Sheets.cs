@@ -75,8 +75,8 @@ internal abstract class SheetView
 
         Glass.Text(g, title, Theme.Font(S(17), FontStyle.Bold), Theme.TextPrimary, x, y);
         if (!string.IsNullOrEmpty(subtitle))
-            Glass.Text(g, Theme.Fit(g, subtitle, Theme.Font(S(10)), body.Width - pad * 2 - S(40)),
-                Theme.Font(S(10)), Theme.TextMuted, x, y + S(25));
+            Glass.Text(g, Theme.Fit(g, subtitle, Theme.Font(S(10.5f)), body.Width - pad * 2 - S(40)),
+                Theme.Font(S(10.5f)), Theme.TextSecondary, x, y + S(25));
 
         float bs = S(26);
         float bx = body.Right - pad - bs;
@@ -85,7 +85,7 @@ internal abstract class SheetView
 
         if (Hover == "close")
         {
-            using var fill = new SolidBrush(Color.FromArgb(52, 255, 255, 255));
+            using var fill = new SolidBrush(Theme.SubtleHover);
             g.FillEllipse(fill, rect);
         }
         var color = Hover == "close" ? Theme.TextPrimary : Theme.TextSecondary;
@@ -94,7 +94,9 @@ internal abstract class SheetView
         g.DrawLine(pen, cx - S(4.5f), cy - S(4.5f), cx + S(4.5f), cy + S(4.5f));
         g.DrawLine(pen, cx + S(4.5f), cy - S(4.5f), cx - S(4.5f), cy + S(4.5f));
 
-        return y + S(42);
+        // A little breathing room under the subtitle: the first section label
+        // used to sit 3 px below it and read as a second subtitle.
+        return y + S(48);
     }
 
     /// <summary>Small pill button. <paramref name="quiet"/> renders it as an outline instead of a fill.</summary>
@@ -102,14 +104,14 @@ internal abstract class SheetView
     {
         using (var p = Glass.RoundRect(r, r.Height / 2))
         using (var b = new SolidBrush(quiet
-                   ? Color.FromArgb(hover ? 34 : 16, 255, 255, 255)
+                   ? (hover ? Theme.SubtleHover : Theme.SubtleFill)
                    : Theme.WithAlpha(accent, hover ? 215 : 150)))
             g.FillPath(b, p);
 
         if (quiet)
         {
             using var p = Glass.RoundRect(r, r.Height / 2);
-            using var pen = new Pen(Color.FromArgb(hover ? 70 : 44, 255, 255, 255), 1);
+            using var pen = new Pen(hover ? Theme.SubtleEdge : Theme.WithAlpha(Theme.SubtleEdge, 160), 1);
             g.DrawPath(pen, p);
         }
 
@@ -152,15 +154,15 @@ internal sealed class DetailsSheet : SheetView
         return (int)(y - gap + pad - body.Y);
     }
 
-    private float EntryHeight(Entry e) => S(52) + e.Lines.Count * S(14);
+    private float EntryHeight(Entry e) => S(52) + e.Lines.Count * S(17);
 
     private void PaintEntry(Graphics g, Entry e, RectangleF r)
     {
         using (var p = Glass.RoundRect(r, S(10)))
-        using (var b = new SolidBrush(Color.FromArgb(16, 255, 255, 255)))
+        using (var b = new SolidBrush(Theme.SubtleFill))
             g.FillPath(b, p);
         using (var p = Glass.RoundRect(r, S(10)))
-        using (var pen = new Pen(Color.FromArgb(24, 255, 255, 255), 1f))
+        using (var pen = new Pen(Theme.WithAlpha(Theme.SubtleEdge, 90), 1f))
             g.DrawPath(pen, p);
 
         float padx = S(14);
@@ -169,14 +171,14 @@ internal sealed class DetailsSheet : SheetView
         float py = r.Y + S(10);
 
         Glass.Icon(g, new RectangleF(x, py + S(1), S(12), S(12)), e.Icon, e.Accent);
-        Glass.Text(g, e.Label, Theme.Font(S(9.5f)), Theme.TextFaint, x + S(18), py);
+        Glass.Text(g, e.Label, Theme.Font(S(10.5f), FontStyle.Bold), Theme.TextMuted, x + S(18), py);
 
         // Live reading on the same row as the label: the sheet stays an
         // inventory, but a temperature you can see while reading it costs
         // nothing and answers the next question anyway.
         if (!string.IsNullOrEmpty(e.Live))
         {
-            var lf = Theme.Font(S(10));
+            var lf = Theme.Font(S(10.5f));
             float lw = Glass.Width(g, e.Live, lf);
             Glass.Text(g, e.Live, lf, Theme.TextSecondary, r.Right - padx - lw, py + S(0.5f));
         }
@@ -185,12 +187,12 @@ internal sealed class DetailsSheet : SheetView
         Glass.Text(g, Theme.Fit(g, e.Title, titleFont, innerW), titleFont, Theme.TextPrimary,
             x, py + S(15));
 
-        var lineFont = Theme.Font(S(10));
+        var lineFont = Theme.Font(S(10.5f));
         float ly = py + S(33);
         foreach (var line in e.Lines)
         {
-            Glass.Text(g, Theme.Fit(g, line, lineFont, innerW), lineFont, Theme.TextMuted, x, ly);
-            ly += S(14);
+            Glass.Text(g, Theme.Fit(g, line, lineFont, innerW), lineFont, Theme.TextSecondary, x, ly);
+            ly += S(17);
         }
     }
 
@@ -348,7 +350,7 @@ internal sealed class ProcessSheet : SheetView
         float w = body.Width - pad * 2;
         float y = PaintTitle(g, body, "进程管理", "单击一行选择，再按“结束”确认");
 
-        var head = Theme.Font(S(9.5f));
+        var head = Theme.Font(S(10.5f), FontStyle.Bold);
         float memColX = x + w - S(150);
         float cpuColX = x + w - S(66);
 
@@ -356,8 +358,7 @@ internal sealed class ProcessSheet : SheetView
         PaintSortHeader(g, "内存", memColX, y, "mem", S(84));
         PaintSortHeader(g, "% CPU", cpuColX, y, "cpu", S(56));
         y += S(15);
-        Glass.Hairline(g, x, y, x + w);
-        y += S(5);
+        y += S(13);
 
         var rows = Rows();
         var bodyFont = Theme.Font(S(11));
@@ -368,12 +369,12 @@ internal sealed class ProcessSheet : SheetView
         {
             if (i >= rows.Count)
             {
-                y += S(21);
+                y += S(24);
                 continue;
             }
 
             var p = rows[i];
-            var rect = new RectangleF(x - S(6), y - S(2), w + S(12), S(21));
+            var rect = new RectangleF(x - S(6), y - S(2), w + S(12), S(24));
             Hits["row:" + i] = rect;
 
             if (Selected == i)
@@ -384,7 +385,7 @@ internal sealed class ProcessSheet : SheetView
             }
             else if (Hover == "row:" + i)
             {
-                using var hv = new SolidBrush(Color.FromArgb(24, 255, 255, 255));
+                using var hv = new SolidBrush(Theme.SubtleHover);
                 using var hp = Glass.RoundRect(rect, S(5));
                 g.FillPath(hv, hp);
             }
@@ -399,12 +400,11 @@ internal sealed class ProcessSheet : SheetView
             float cw = Glass.Width(g, cpu, bodyFont);
             Glass.Text(g, cpu, bodyFont, Theme.TextSecondary, cpuColX + (S(56) - cw), y);
 
-            y += S(21);
+            y += S(24);
         }
 
         // Action bar is always there, so selecting a row never resizes the sheet.
         y += S(8);
-        Glass.Hairline(g, x, y - S(4), x + w);
 
         var barFont = Theme.Font(S(10.5f));
         var target = SelectedRow;
@@ -437,7 +437,7 @@ internal sealed class ProcessSheet : SheetView
         var rect = new RectangleF(x, y - S(3), width, S(16));
         Hits["sort:" + key] = rect;
 
-        var f = Theme.Font(S(9.5f));
+        var f = Theme.Font(S(10.5f), FontStyle.Bold);
         Glass.Text(g, text, f, active ? Theme.AccentCyan : Theme.TextMuted, x, y);
         if (active)
         {
@@ -469,7 +469,37 @@ internal sealed class SettingsSheet : SheetView
         float pad = S(18);
         float x = body.X + pad;
         float w = body.Width - pad * 2;
-        float y = PaintTitle(g, body, "设置", "外观与采样");
+        float y = PaintTitle(g, body, "设置", "外观 · 采样 · 更新");
+
+        // Theme switch. App.cs repaints every open window on the click, so the
+        // choice is visible immediately rather than only after the next launch.
+        y = Label(g, x, y, w, "外观主题", "");
+        y += S(14);
+        var themeChips = new[] { ("light", "亮色"), ("dark", "暗色") };
+        float tx = x;
+        foreach (var (key, text) in themeChips)
+        {
+            var tf = Theme.Font(S(10.5f), FontStyle.Bold);
+            float tw2 = Glass.Width(g, text, tf);
+            float cw = tw2 + S(30);
+            var r = new RectangleF(tx, y, cw, S(27));
+            Hits["theme:" + key] = r;
+            bool active = string.Equals(Settings.ThemeMode, key, StringComparison.OrdinalIgnoreCase);
+
+            using (var pp = Glass.RoundRect(r, r.Height / 2))
+            using (var bb = new SolidBrush(active
+                       ? Theme.WithAlpha(Theme.AccentCyan, 175)
+                       : Theme.HoverFill))
+                g.FillPath(bb, pp);
+            using (var pp = Glass.RoundRect(r, r.Height / 2))
+            using (var pen = new Pen(active ? Theme.AccentCyan : Theme.Hairline, 1))
+                g.DrawPath(pen, pp);
+
+            Glass.Text(g, text, tf, active ? Theme.TextPrimary : Theme.TextSecondary,
+                r.X + (r.Width - tw2) / 2, r.Y + S(6));
+            tx += cw + S(8);
+        }
+        y += S(38);
 
         // opacity
         y = Label(g, x, y, w, "玻璃不透明度", $"{Settings.OpacityPercent}%");
@@ -508,7 +538,7 @@ internal sealed class SettingsSheet : SheetView
         y += S(12);
         foreach (var (key, text) in chips)
         {
-            var f = Theme.Font(S(10));
+            var f = Theme.Font(S(10.5f), FontStyle.Bold);
             float cw = Glass.Width(g, text, f) + S(18);
             var r = new RectangleF(cx, y, cw, S(24));
             Hits["tray:" + key] = r;
@@ -517,21 +547,20 @@ internal sealed class SettingsSheet : SheetView
             using (var p = Glass.RoundRect(r, r.Height / 2))
             using (var b = new SolidBrush(active
                        ? Theme.WithAlpha(Theme.AccentCyan, 150)
-                       : Color.FromArgb(26, 255, 255, 255)))
+                       : Theme.SubtleFill))
                 g.FillPath(b, p);
             using (var p = Glass.RoundRect(r, r.Height / 2))
-            using (var pen = new Pen(active ? Theme.AccentCyan : Color.FromArgb(56, 255, 255, 255), 1))
+            using (var pen = new Pen(active ? Theme.AccentCyan : Theme.SubtleEdge, 1))
                 g.DrawPath(pen, p);
 
-            Glass.Text(g, text, f, active ? Theme.TextPrimary : Theme.TextMuted, r.X + S(9), r.Y + S(5));
+            Glass.Text(g, text, f, active ? Theme.TextPrimary : Theme.TextSecondary, r.X + S(9), r.Y + S(5));
             cx += cw + S(7);
         }
         y += S(34);
 
         // software update: the app owns its own upgrades, so nobody has to read
         // "quit the tray, replace the exe" in a README again.
-        Glass.Hairline(g, x, y - S(2), x + w);
-        y += S(11);
+        y += S(14);
 
         float ubw = S(58), ubh = S(24);
         var update = new RectangleF(x + w - ubw, y - S(1), ubw, ubh);
@@ -545,13 +574,12 @@ internal sealed class SettingsSheet : SheetView
 
         y += S(26);
         var (status, statusColor) = UpdateStatus();
-        Glass.Text(g, Theme.Fit(g, status, Theme.Font(S(10)), w), Theme.Font(S(10)), statusColor, x, y);
+        Glass.Text(g, Theme.Fit(g, status, Theme.Font(S(10.5f)), w), Theme.Font(S(10.5f)), statusColor, x, y);
         y += S(18);
 
         // footer buttons
         y += S(6);
-        Glass.Hairline(g, x, y, x + w);
-        y += S(12);
+        y += S(16);
 
         float bw = (w - S(10)) / 2;
         var save = new RectangleF(x, y, bw, S(30));
@@ -563,14 +591,16 @@ internal sealed class SettingsSheet : SheetView
         using (var b = new SolidBrush(Theme.WithAlpha(Glass.Blend(Theme.AccentCyan, Color.Black, 0.28f), Hover == "save" ? 250 : 225)))
             g.FillPath(b, p);
         var bf = Theme.Font(S(11.5f), FontStyle.Bold);
-        Glass.Text(g, "保存", bf, Theme.TextPrimary,
+        // The save button is dark cyan in both themes, so its ink must not
+        // follow the palette: dark TextPrimary disappeared on it in light mode.
+        Glass.Text(g, "保存", bf, Color.White,
             save.X + (save.Width - Glass.Width(g, "保存", bf)) / 2, save.Y + S(6));
 
         using (var p = Glass.RoundRect(close, S(8)))
-        using (var b = new SolidBrush(Color.FromArgb(Hover == "cancel" ? 32 : 0, 255, 255, 255)))
+        using (var b = new SolidBrush(Hover == "cancel" ? Theme.SubtleHover : Theme.SubtleFill))
             g.FillPath(b, p);
         using (var p = Glass.RoundRect(close, S(8)))
-        using (var pen = new Pen(Color.FromArgb(58, 255, 255, 255), 1))
+        using (var pen = new Pen(Theme.SubtleEdge, 1))
             g.DrawPath(pen, p);
         Glass.Text(g, "取消", bf, Theme.TextSecondary,
             close.X + (close.Width - Glass.Width(g, "取消", bf)) / 2, close.Y + S(6));
@@ -605,14 +635,14 @@ internal sealed class SettingsSheet : SheetView
         Glass.Text(g, label, Theme.Font(S(11.5f)), Theme.TextSecondary, x, y);
         var f = Theme.Font(S(11));
         float vw = Glass.Width(g, value, f);
-        Glass.Text(g, value, f, Theme.TextMuted, x + w - vw - rightGap, y);
+        Glass.Text(g, value, f, Theme.TextSecondary, x + w - vw - rightGap, y);
         return y + S(22);
     }
 
     private void PaintStepper(Graphics g, RectangleF r, string glyph, bool hover)
     {
         using (var p = Glass.RoundRect(r, S(7)))
-        using (var b = new SolidBrush(Color.FromArgb(hover ? 46 : 24, 255, 255, 255)))
+        using (var b = new SolidBrush(hover ? Theme.SubtleHover : Theme.SubtleFill))
             g.FillPath(b, p);
         var f = Theme.Font(S(13), FontStyle.Bold);
         float tw = Glass.Width(g, glyph, f);
@@ -622,12 +652,16 @@ internal sealed class SettingsSheet : SheetView
     private void PaintToggle(Graphics g, RectangleF r, bool on)
     {
         using (var p = Glass.RoundRect(r, r.Height / 2))
-        using (var b = new SolidBrush(on ? Theme.WithAlpha(Theme.AccentGreen, 200) : Color.FromArgb(40, 255, 255, 255)))
+        using (var b = new SolidBrush(on ? Theme.WithAlpha(Theme.AccentGreen, 200) : Theme.SubtleHover))
             g.FillPath(b, p);
 
         float knob = r.Height - S(4);
         float kx = on ? r.Right - knob - S(2) : r.X + S(2);
         using var kb = new SolidBrush(Color.White);
         g.FillEllipse(kb, kx, r.Y + S(2), knob, knob);
+        // A white knob on a white translucent track needs an outline in light
+        // mode, otherwise the "off" state has no visible switch at all.
+        using var edge = new Pen(Theme.CardRimDark, 1);
+        g.DrawEllipse(edge, kx, r.Y + S(2), knob, knob);
     }
 }

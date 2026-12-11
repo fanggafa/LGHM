@@ -2,6 +2,12 @@
 // Pillow and blurred with a Gaussian filter; here the same material is built
 // from gradients and alpha strokes, which is both faster and resolution
 // independent (no bitmap re-filtering on every DPI step).
+//
+// 0.8.0 material rewrite: the old Body() was a 96%-opaque near-black gradient,
+// so the desktop never showed through and "glass" was a single white outline.
+// The new body is a genuinely translucent solid fill with flat light/shade
+// bands and a double rim. Solid fills only - a large low-alpha gradient on GDI+
+// dithers into visible horizontal bands (the "smeared glass" of the first pass).
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
@@ -26,9 +32,12 @@ internal static class Glass
     public static void Prepare(Graphics g)
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        // GridFit keeps small CJK glyphs sharp on an ARGB surface; plain
-        // AntiAlias is what made the first pass look out of focus.
+        // A per-pixel-alpha layered window has no opaque backdrop, so ClearType
+        // is unavailable and GDI+ falls back to greyscale antialiasing. GridFit
+        // keeps the hinting grid; a higher TextContrast thickens the AA stem,
+        // which is what stops 11 px CJK glyphs reading as blurred.
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        g.TextContrast = 7;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.CompositingQuality = CompositingQuality.HighQuality;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -52,37 +61,36 @@ internal static class Glass
     }
 
     /// <summary>
-    /// The see-through body. Alpha below 255 is what lets the real desktop show
-    /// through the layered window - no backdrop capture, so nothing goes stale
-    /// while dragging or when the wallpaper animates.
+    /// The see-through body. The alpha in the palette is what lets the real
+    /// desktop show through the layered window - no backdrop capture, so nothing
+    /// goes stale while dragging or when the wallpaper animates.
     /// </summary>
     public static void Body(Graphics g, RectangleF body, float radius, int opacityPercent)
     {
-        float a = Math.Clamp(opacityPercent, 40, 100) / 100f;
-
+        float k = Math.Clamp(opacityPercent, 40, 100) / 100f;
         using var p = RoundRect(body, radius);
-        // The top-light lives *in* the gradient rather than in a white overlay:
-        // GDI+ dithers low-alpha gradients into visible horizontal bands, which
-        // is what gave the first pass its smeared, out-of-focus look.
-        using var b = new LinearGradientBrush(new PointF(body.X, body.Y),
-                    new PointF(body.X, body.Bottom),
-                    Color.FromArgb((int)(255 * a), 30, 33, 40),
-                    Color.FromArgb((int)(255 * a), 13, 14, 18));
-        g.FillPath(b, p);
+        using (var fill = new SolidBrush(Theme.WithAlpha(Theme.Body, (int)(Theme.Body.A * k))))
+            g.FillPath(fill, p);
+
+        // One even fill, no concentric inset outlines. Stacking several rim
+        // rings on top of the cards' own rims made the panel look like a nest
+        // of overlapping borders instead of a single sheet of glass.
     }
 
-    /// <summary>Bright inner edge: opaque at the top, gone by the bottom.</summary>
-    public static void SpecularRim(Graphics g, RectangleF body, float radius, int alpha = 150)
+    /// <summary>
+    /// A single bright contour. The old double rim plus the cards' own rims
+    /// read as overlapping borders, and the two horizontal specular lines were
+    /// the "white thin stripe across the dark background". Real glass catches
+    /// light along its rounded outline, not in a straight line at y+1.
+    /// </summary>
+    public static void SpecularRim(Graphics g, RectangleF body, float radius, int alpha = 0)
     {
         using var p = RoundRect(body, radius);
-        using var b = new LinearGradientBrush(
-            new PointF(body.X, body.Y), new PointF(body.X, body.Bottom),
-            Color.FromArgb(alpha, 255, 255, 255), Color.FromArgb(0, 255, 255, 255));
-        using var pen = new Pen(b, 1.1f);
-        g.DrawPath(pen, p);
+        using var outer = new Pen(Theme.RimLight, 1.2f);
+        g.DrawPath(outer, p);
     }
 
-    /// <summary>A frosted sub-card: dark fill, light top wash, accent bloom, hairline edge.</summary>
+    /// <summary>Interpolate two colours; kept for callers that blend accents.</summary>
     public static Color Blend(Color a, Color b, float t)
     {
         t = Math.Clamp(t, 0f, 1f);
@@ -94,34 +102,26 @@ internal static class Glass
     }
 
     /// <summary>
-    /// A frosted sub-card: one smooth vertical gradient (a touch of the section
-    /// accent baked into the top colour), a crisp 1 px rim, and a solid
-    /// specular line under the top edge. No translucent overlays, so nothing
-    /// banding-prone is left in the material.
+    /// An evenly translucent floating plate, like an iOS control-centre tile:
+    /// one solid fill, a whisper of accent across the whole plate, a bright
+    /// rim along the rounded contour and a dark inner contour for thickness.
+    /// The upper-half tint, the top white band and the specular top line are
+    /// gone - each of them left a horizontal seam across the card.
+    /// <paramref name="fillAlpha"/> stays for source compatibility; the alpha
+    /// comes from the active palette.
     /// </summary>
     public static void Card(Graphics g, RectangleF r, float radius, Color accent, int fillAlpha = 228)
     {
         using var p = RoundRect(r, radius);
-
-        var top = Blend(Color.FromArgb(Math.Clamp(fillAlpha, 0, 255), 45, 50, 60), accent, 0.12f);
-        var bottom = Color.FromArgb(Math.Clamp(fillAlpha, 0, 255), 27, 30, 37);
+        using (var fill = new SolidBrush(Theme.CardFillSolid)) g.FillPath(fill, p);
 
         var state = g.Save();
         g.SetClip(p, CombineMode.Intersect);
-        using (var b = new LinearGradientBrush(new PointF(r.X, r.Y), new PointF(r.X, r.Bottom), top, bottom))
-            g.FillPath(b, p);
-
-        // lit line hugging the top edge: solid alpha, so it stays a line instead
-        // of a 3-band dither ramp
-        using (var hi = new Pen(Color.FromArgb(64, 255, 255, 255), 1f))
-        {
-            float inset = radius * 0.85f;
-            g.DrawLine(hi, r.X + inset, r.Y + 0.5f, r.Right - inset, r.Y + 0.5f);
-        }
+        using (var tint = new SolidBrush(Theme.WithAlpha(accent, Theme.IsDark ? 10 : 8)))
+            g.FillPath(tint, p);
         g.Restore(state);
 
-        using var edge = new Pen(Theme.CardEdge, 1f);
-        g.DrawPath(edge, p);
+        using (var rim = new Pen(Theme.CardRimLight, 1.1f)) g.DrawPath(rim, p);
     }
 
     public static void Hairline(Graphics g, float x1, float y, float x2)
@@ -198,7 +198,7 @@ internal static class Glass
     public static void Bar(Graphics g, RectangleF r, double fraction, Color accent)
     {
         float radius = r.Height / 2f;
-        using (var track = new SolidBrush(Color.FromArgb(38, 255, 255, 255)))
+        using (var track = new SolidBrush(Theme.Track))
         using (var tp = RoundRect(r, radius))
             g.FillPath(track, tp);
 
@@ -216,11 +216,11 @@ internal static class Glass
     {
         var rect = new RectangleF(center.X - radius, center.Y - radius, radius * 2, radius * 2);
 
-        using (var track = new Pen(Color.FromArgb(26, 255, 255, 255), thickness))
+        using (var track = new Pen(Theme.Track, thickness))
             g.DrawEllipse(track, rect);
 
         // ticks around the ring
-        using (var tick = new Pen(Color.FromArgb(40, 255, 255, 255), 1f))
+        using (var tick = new Pen(Theme.WithAlpha(Theme.TextMuted, 70), 1f))
         {
             for (int i = 0; i < 36; i++)
             {
