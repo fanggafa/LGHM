@@ -2,7 +2,7 @@
 
 > **亮色字更清楚，处理器在左、显卡在右。** 全称仍是 **Liquid Glass Hardware Monitoring**。
 
-![panel](https://raw.githubusercontent.com/fanggafa/LGHM/main/docs/panel.png?v=14)
+![panel](https://raw.githubusercontent.com/fanggafa/LGHM/main/docs/panel.png?v=15)
 
 ## 这版修了什么
 
@@ -13,8 +13,7 @@
   圆盘区收紧，卡片又矮 16 px
 - 处理器名不再显示被截断的 `12th Gen Intel(R) Core(…`，改成**重点型号** `i5-12600KF`；
   AMD 显示 `Ryzen 7 5800X`；显卡名也不再按 18 字符硬切
-- 主页只放简称，不再把长名称截断成 `…`：副标题按词裁剪，内存规格缩成 `DDR4 · 2400MHz`，
-  品牌等详细数据去硬件信息弹层看
+- 主页只放简称，不再把长名称截断成 `…`：副标题按词裁剪；物理内存卡的名字就是品牌「金士顿」，DDR4 / 2400MHz 等规格去硬件信息弹层看
 - 全面板字号收成两档（标题 12.5、其余 11.5），行距统一为 28 / 22 / 14 / 10，
   系统卡四行等距，进程表头与数值列拉开且右对齐，不再一处紧一处松
 - 圆盘里的数字缩小到与内圈相称、刻度环加实，不再「细圈配粗大字」

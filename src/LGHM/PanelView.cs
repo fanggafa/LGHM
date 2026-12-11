@@ -382,14 +382,9 @@ internal sealed class PanelView
 
     private float PaintResourceInner(Graphics g, float x, float y, float w)
     {
-        // The inventory sheet carries brand / part number / timings. On the
-        // home card only type + speed matter, so keep that pair short enough
-        // that it never needs clipping.
-        string spec = string.Join(" · ", new[]
-        {
-            Info.RamType,
-            string.IsNullOrEmpty(Info.RamSpeed) ? "" : Info.RamSpeed + "MHz",
-        }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        // The name of this device is its brand; DDR4 / 2400MHz / timings are
+        // specs and belong to the inventory sheet, not the home card title.
+        string spec = string.IsNullOrWhiteSpace(Info.RamBrand) ? Info.RamType : Info.RamBrand.Trim();
 
         y = SectionTitle(g, x, y, w, "ram", "物理内存", spec, Theme.AccentGreen, RamHist, 0, 100);
 
