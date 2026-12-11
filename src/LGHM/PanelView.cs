@@ -219,7 +219,7 @@ internal sealed class PanelView
 
         // Bold, mid-contrast labels: the old 9 px TextFaint labels disappeared
         // on the translucent card once the wallpaper showed through.
-        var lab = Theme.Font(S(10), FontStyle.Bold);
+        var lab = Theme.Font(S(11.5f), FontStyle.Bold);
         var val = Theme.Font(S(11.5f));
 
         string os = string.IsNullOrEmpty(Info.OsText) ? OsShort() : Info.OsText;
@@ -228,23 +228,23 @@ internal sealed class PanelView
         // Two rows instead of three columns: the board name is the longest
         // string on this card ("TUF GAMING B660M-PLUS WIFI D4") and a third of
         // the width was never enough for it.
-        Glass.Text(g, "系统", lab, Theme.TextMuted, x + padx, y + S(11));
-        Glass.Text(g, Theme.Fit(g, os, val, inner * 0.68f), val, Theme.TextPrimary, x + padx, y + S(30));
+        Glass.Text(g, "系统", lab, Theme.TextMuted, x + padx, y + S(8));
+        Glass.Text(g, Terse(g, os, val, inner * 0.68f), val, Theme.TextPrimary, x + padx, y + S(29));
 
         float labW = Glass.Width(g, "已运行", lab);
-        Glass.Text(g, "已运行", lab, Theme.TextMuted, x + w - padx - labW, y + S(11));
+        Glass.Text(g, "已运行", lab, Theme.TextMuted, x + w - padx - labW, y + S(8));
         float valW = Glass.Width(g, uptime, val);
-        Glass.Text(g, uptime, val, Theme.TextPrimary, x + w - padx - valW, y + S(30));
+        Glass.Text(g, uptime, val, Theme.TextPrimary, x + w - padx - valW, y + S(29));
 
-        Glass.Text(g, "主板", lab, Theme.TextMuted, x + padx, y + S(56));
-        Glass.Text(g, Theme.Fit(g, BoardShort(), val, inner), val, Theme.TextPrimary, x + padx, y + S(71));
+        Glass.Text(g, "主板", lab, Theme.TextMuted, x + padx, y + S(50));
+        Glass.Text(g, Terse(g, BoardShort(), val, inner), val, Theme.TextPrimary, x + padx, y + S(71));
 
         // Only worth a line when it is wrong: the manifest requests elevation,
         // so a non-elevated process is the exception, and it is why every
         // temperature reads "--".
         if (!Snap.Elevated)
         {
-            Glass.Text(g, "未以管理员运行 · 温度与风扇不可读", Theme.Font(S(10)),
+            Glass.Text(g, "未以管理员运行 · 温度与风扇不可读", Theme.Font(S(11.5f)),
                 Theme.AccentOrange, x + S(2), y + h + S(5));
             return y + h + S(17);
         }
@@ -255,20 +255,17 @@ internal sealed class PanelView
     // ---------------------------------------------------------------- gauges
 
     private void PaintGauge(Graphics g, float cx, float cy, double? load, Color accent,
-                            string caption, double? temp)
+                            string caption)
     {
-        var cap = Theme.Font(S(10.5f), FontStyle.Bold);
+        var cap = Theme.Font(S(11.5f), FontStyle.Bold);
         float cw = Glass.Width(g, caption, cap);
         Glass.Text(g, caption, cap, Theme.TextSecondary, cx - cw / 2f, cy - S(52));
 
         double frac = (load ?? 0) / 100.0;
         Glass.Donut(g, new PointF(cx, cy), S(22), S(5), frac, accent,
             load is null ? "--" : $"{load.Value:0.#}%");
-
-        string text = temp is double t ? $"{t:0}°C" : "--";
-        var f = Theme.Font(S(11), FontStyle.Bold);
-        float tw = Glass.Width(g, text, f);
-        Glass.Text(g, text, f, Theme.TempColor(temp), cx - tw / 2f, cy + S(30));
+        // No temperature caption here: each device column below already has a
+        // 温度 row, so a second reading under the dial was pure duplication.
     }
 
     // ------------------------------------------------------- performance card
@@ -279,45 +276,51 @@ internal sealed class PanelView
         // large empty gap between them and duplicated the rounded rim.
         float half = w / 2f;
         float cy = y + S(54);
-        PaintGauge(g, x + half / 2f, cy, Snap.CpuLoad, Theme.AccentCyan, "CPU 占用", Snap.CpuTemp);
-        PaintGauge(g, x + half + half / 2f, cy, Snap.GpuLoad, Theme.AccentOrange, "GPU 占用", Snap.GpuTemp);
-        using (var sep = new Pen(Theme.Hairline, 1))
-            g.DrawLine(sep, x + half, y + S(10), x + half, y + S(92));
-        // The temperature captions bottom out at y+98; the section title starts
-        // at y+108. Without that gap the two text baselines used to collide.
-        y += S(108);
-
-        y = SectionTitle(g, x, y, w, "cpu", "处理器", Snap.CpuName, Theme.AccentCyan, CpuHist, 0, 100);
+        PaintGauge(g, x + half / 2f, cy, Snap.CpuLoad, Theme.AccentCyan, "CPU 占用");
+        PaintGauge(g, x + half + half / 2f, cy, Snap.GpuLoad, Theme.AccentOrange, "GPU 占用");
+        using (var sep = new Pen(Theme.SubtleEdge, 1))
+            g.DrawLine(sep, x + half, y + S(10), x + half, y + S(84));
+        // Dial bottom is y+81; the device titles start at y+92. No duplicated
+        // temperature line in between any more.
+        y += S(92);
 
         string clock = Snap.CpuClockMhz is double mhz ? $"{mhz / 1000.0:0.00} GHz" : "--";
         string power = Snap.CpuPower is double p ? $"{p:0.0} W" : "--";
         string fan = Snap.FanCpu is double f ? $"{f:0} RPM" : NoSensorText();
         string cpuTemp = Snap.CpuTemp is null ? NoSensorText() : Theme.Temp(Snap.CpuTemp);
-        y = MetricGrid(g, x, y, w, new[]
-        {
-            ("温度", cpuTemp, Theme.TempColor(Snap.CpuTemp)),
-            ("频率", clock, Theme.TextPrimary),
-            ("功耗", power, Theme.TextPrimary),
-            ("风扇", fan, Theme.TextPrimary),
-        });
 
-        y += S(14);
-        y = SectionTitle(g, x, y, w, "gpu", "显卡", ShortGpuName(), Theme.AccentOrange, GpuHist, 0, 100);
-        y = MetricGrid(g, x, y, w, new[]
-        {
-            ("温度", Theme.Temp(Snap.GpuTemp), Theme.TempColor(Snap.GpuTemp)),
-            ("核心频率", Snap.GpuClockMhz is double gc ? $"{gc:0} MHz" : "--", Theme.TextPrimary),
-            ("显存频率", Snap.GpuMemClockMhz is double gm ? $"{gm:0} MHz" : "--", Theme.TextPrimary),
-            ("功耗", Snap.GpuPower is double gp ? $"{gp:0} W" : "--", Theme.TextPrimary),
-        });
+        // Left column is CPU, right column is GPU: one device per column with
+        // its four readings stacked, not a 2x2 grid of mixed fields.
+        float gap = S(16);
+        float colW = (w - gap) / 2f;
+        float left = PaintDeviceColumn(g, x, y, colW, "cpu", "处理器", ShortCpuName(),
+            Theme.AccentCyan, new[]
+            {
+                ("温度", cpuTemp, Theme.TempColor(Snap.CpuTemp)),
+                ("频率", clock, Theme.TextPrimary),
+                ("功耗", power, Theme.TextPrimary),
+                ("风扇", fan, Theme.TextPrimary),
+            });
+        float right = PaintDeviceColumn(g, x + colW + gap, y, colW, "gpu", "显卡", ShortGpuName(),
+            Theme.AccentOrange, new[]
+            {
+                ("温度", Theme.Temp(Snap.GpuTemp), Theme.TempColor(Snap.GpuTemp)),
+                ("核心频率", Snap.GpuClockMhz is double gc ? $"{gc:0} MHz" : "--", Theme.TextPrimary),
+                ("显存频率", Snap.GpuMemClockMhz is double gm ? $"{gm:0} MHz" : "--", Theme.TextPrimary),
+                ("功耗", Snap.GpuPower is double gp ? $"{gp:0} W" : "--", Theme.TextPrimary),
+            });
+        using (var sep = new Pen(Theme.SubtleEdge, 1))
+            g.DrawLine(sep, x + colW + gap / 2, y + S(4),
+                x + colW + gap / 2, Math.Max(left, right) - S(6));
+        y = Math.Max(left, right) + S(6);
 
         // dedicated VRAM, laid out like the reference "独立显存" block
-        y += S(12);
+        y += S(14);
         double usedMb = Snap.GpuMemUsedMb ?? 0;
         double totalMb = Snap.GpuMemTotalMb ?? 0;
         double frac = totalMb > 0 ? usedMb / totalMb : 0;
 
-        var small = Theme.Font(S(10.5f));
+        var small = Theme.Font(S(11.5f));
         string label = totalMb > 0 ? $"{usedMb / 1024:0.0} / {totalMb / 1024:0.0} GB" : "无传感器";
         float lw = Glass.Width(g, label, small);
         Glass.Text(g, label, small, Theme.TextSecondary, x + w - lw, y);
@@ -325,37 +328,41 @@ internal sealed class PanelView
         string used = totalMb > 0 ? $"显存占用 {frac * 100:0.#}%" : "显存占用";
         Glass.Text(g, used, small, Theme.TextMuted, x, y);
 
-        y += S(23);
+        y += S(22);
         Glass.Bar(g, new RectangleF(x, y, w, S(6)), frac, Theme.AccentOrange);
-        y += S(9);
+        y += S(10);
         return y;
     }
 
     /// <summary>
-    /// A 2-column metric grid. The old label-left / value-right rows left the
-    /// whole middle of the card blank; stacking a small label over a large value
-    /// in half-width cells fills the width and reads like a control-centre tile.
+    /// One device as a vertical label/value list: CPU on the left, GPU on the
+    /// right, with a divider between them. No 2x2 grid, no mixed-field cells.
     /// </summary>
-    private float MetricGrid(Graphics g, float x, float y, float w,
-                             (string Label, string Value, Color Color)[] items)
+    private float PaintDeviceColumn(Graphics g, float x, float y, float w, string icon,
+        string title, string subtitle, Color accent,
+        (string Label, string Value, Color Color)[] items)
     {
-        float gap = S(12);
-        float cw = (w - gap) / 2f;
-        float cellH = S(44);
-        var lab = Theme.Font(S(10), FontStyle.Bold);
-        var val = Theme.Font(S(12.5f), FontStyle.Bold);
-        for (int i = 0; i < items.Length; i++)
+        float iconSize = S(13);
+        Glass.Icon(g, new RectangleF(x, y + S(3), iconSize, iconSize), icon, accent);
+        Glass.Text(g, title, Theme.Font(S(12.5f), FontStyle.Bold), Theme.TextPrimary, x + S(20), y);
+        y += S(22);
+
+        var sub = Theme.Font(S(11.5f));
+        Glass.Text(g, Terse(g, subtitle, sub, w - S(20)), sub, Theme.TextMuted, x + S(20), y);
+        y += S(22);
+
+        // Labels and readings share one font and one baseline. The old
+        // 10.5pt label / 12.5pt value pairing made every right-hand number
+        // look bigger and sit higher than its own label.
+        var row = Theme.Font(S(11.5f), FontStyle.Bold);
+        foreach (var it in items)
         {
-            float cx = x + (i % 2) * (cw + gap);
-            float cy = y + (i / 2) * cellH;
-            var cell = new RectangleF(cx - S(6), cy - S(4), cw + S(10), cellH - S(5));
-            using (var cp = Glass.RoundRect(cell, S(9)))
-            using (var cb = new SolidBrush(Theme.MetricCell))
-                g.FillPath(cb, cp);
-            Glass.Text(g, items[i].Label, lab, Theme.TextMuted, cx, cy);
-            Glass.Text(g, items[i].Value, val, items[i].Color, cx, cy + S(18));
+            Glass.Text(g, it.Label, row, Theme.TextMuted, x, y);
+            float vw = Glass.Width(g, it.Value, row);
+            Glass.Text(g, it.Value, row, it.Color, x + w - vw, y);
+            y += S(28);
         }
-        return y + cellH * ((items.Length + 1) / 2);
+        return y - S(6);
     }
 
     /// <summary>
@@ -375,18 +382,16 @@ internal sealed class PanelView
 
     private float PaintResourceInner(Graphics g, float x, float y, float w)
     {
-        string spec = string.Join(" · ", new[]
-        {
-            Info.RamBrand, Info.RamType,
-            string.IsNullOrEmpty(Info.RamSpeed) ? "" : Info.RamSpeed + "MHz",
-        }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        // The name of this device is its brand; DDR4 / 2400MHz / timings are
+        // specs and belong to the inventory sheet, not the home card title.
+        string spec = string.IsNullOrWhiteSpace(Info.RamBrand) ? Info.RamType : Info.RamBrand.Trim();
 
         y = SectionTitle(g, x, y, w, "ram", "物理内存", spec, Theme.AccentGreen, RamHist, 0, 100);
 
         double used = Snap.RamUsedGb ?? 0, total = Snap.RamTotalGb ?? 0;
         double frac = total > 0 ? used / total : 0;
 
-        var small = Theme.Font(S(10.5f));
+        var small = Theme.Font(S(11.5f));
         string numbers = total > 0 ? $"{used:0.0} / {total:0.0} GB" : "--";
         float nw = Glass.Width(g, numbers, small);
         Glass.Text(g, numbers, small, Theme.TextPrimary, x + w - nw, y);
@@ -394,7 +399,7 @@ internal sealed class PanelView
         string pct = total > 0 ? $"占用 {frac * 100:0.#}%" : "占用";
         Glass.Text(g, pct, small, Theme.TextMuted, x, y);
 
-        y += S(23);
+        y += S(22);
         Glass.Bar(g, new RectangleF(x, y, w, S(6)), frac, Theme.AccentGreen);
         y += S(9);
 
@@ -402,7 +407,7 @@ internal sealed class PanelView
         y = SectionTitle(g, x, y, w, "net", "网络", Snap.NetName, Theme.AccentTeal, NetHist,
             0, Math.Max(64, _netPeak * 1.35));
 
-        var val = Theme.Font(S(12), FontStyle.Bold);
+        var val = Theme.Font(S(11.5f), FontStyle.Bold);
         string down = "↓ " + Theme.Rate(Snap.NetDownBps);
         string up = "↑ " + Theme.Rate(Snap.NetUpBps);
         Glass.Text(g, down, val, Theme.TextPrimary, x, y);
@@ -412,7 +417,7 @@ internal sealed class PanelView
         float pw = Glass.Width(g, ping, small);
         Glass.Text(g, ping, small, Theme.TextMuted, x + w - pw, y + S(2));
 
-        y += S(21);
+        y += S(22);
         y += S(14);
 
         y = SectionTitle(g, x, y, w, "disk", "存储", Snap.DiskName, Theme.AccentBlue, null);
@@ -433,9 +438,9 @@ internal sealed class PanelView
             Glass.Text(g, temp, small, Theme.TempColor(Snap.DiskTemp), x + w - tw, y);
         }
 
-        y += S(23);
+        y += S(22);
         Glass.Bar(g, new RectangleF(x, y, w, S(6)), diskFrac, Theme.AccentBlue);
-        y += S(9);
+        y += S(10);
         return y;
     }
 
@@ -446,12 +451,12 @@ internal sealed class PanelView
         y = SectionTitle(g, x, y, w, "proc", "高占用进程",
             Snap.Processes.Count > 1 ? "按内存排序" : "", Theme.AccentPurple, null);
 
-        var head = Theme.Font(S(10), FontStyle.Bold);
-        var body = Theme.Font(S(11.5f));
+        var head = Theme.Font(S(11.5f), FontStyle.Bold);
+        var body = Theme.Font(S(11.5f), FontStyle.Bold);
 
-        Glass.Text(g, "内存", head, Theme.TextMuted, x + w - S(64), y, Glass.Right);
+        Glass.Text(g, "内存", head, Theme.TextMuted, x + w - S(76), y, Glass.Right);
         Glass.Text(g, "% CPU", head, Theme.TextMuted, x + w - S(12), y, Glass.Right);
-        y += S(18);
+        y += S(22);
 
         // Always reserve three rows so the measured height matches the painted
         // height even before the first sample arrives.
@@ -459,12 +464,12 @@ internal sealed class PanelView
         {
             if (i >= Snap.Processes.Count)
             {
-                y += S(26);
+                y += S(28);
                 continue;
             }
 
             var p = Snap.Processes[i];
-            var rect = new RectangleF(x, y - S(2), w, S(26));
+            var rect = new RectangleF(x, y - S(2), w, S(28));
             Hits["proc:" + i] = rect;
 
             if (Hover == "proc:" + i)
@@ -473,18 +478,18 @@ internal sealed class PanelView
                 g.FillRectangle(hover, rect);
             }
 
-            string name = Theme.Fit(g, p.Name, body, w - S(150));
+            string name = Terse(g, p.Name, body, w - S(150));
             Glass.Text(g, name, body, Theme.TextPrimary, x, y);
 
             string mem = p.MemMb >= 1024 ? $"{p.MemMb / 1024:0.0} GB" : $"{p.MemMb:0} MB";
             float mw = Glass.Width(g, mem, body);
-            Glass.Text(g, mem, body, Theme.TextSecondary, x + w - S(148) + (S(84) - mw), y);
+            Glass.Text(g, mem, body, Theme.TextSecondary, x + w - S(160) + (S(84) - mw), y);
 
             string cpu = $"{p.Cpu:0.0}";
             float cw = Glass.Width(g, cpu, body);
             Glass.Text(g, cpu, body, Theme.TextSecondary, x + w - S(62) + (S(50) - cw), y);
 
-            y += S(26);
+            y += S(28);
         }
 
         return y - S(2);
@@ -504,15 +509,34 @@ internal sealed class PanelView
         float subMax = w - (subX - x) - (hist is not null ? S(92) : S(4));
         if (!string.IsNullOrEmpty(subtitle) && subMax > S(30))
         {
-            string sub = Theme.Fit(g, subtitle, Theme.Font(S(10.5f)), subMax);
-            Glass.Text(g, sub, Theme.Font(S(10.5f)), Theme.TextSecondary, subX, y + S(3));
+            string sub = Terse(g, subtitle, Theme.Font(S(11.5f)), subMax);
+            Glass.Text(g, sub, Theme.Font(S(11.5f)), Theme.TextSecondary, subX, y + S(3));
         }
 
         if (hist is not null)
             Glass.Sparkline(g, new RectangleF(x + w - S(86), y + S(2), S(86), S(15)),
                 hist.Values(), accent, min, max, fill: false);
 
-        return y + S(26);
+        return y + S(22);
+    }
+
+    /// <summary>
+    /// Home view only: full hardware names live in the inventory sheet, so an
+    /// over-long subtitle is cut at a word boundary instead of ellipsised.
+    /// No "…" on the panel - a clipped "DDR4" beats "金士顿 · DDR4 · 2400…".
+    /// </summary>
+    private static string Terse(Graphics g, string text, Font font, float maxWidth)
+    {
+        if (string.IsNullOrEmpty(text)) return "";
+        if (Glass.Width(g, text, font) <= maxWidth) return text;
+        var kept = new List<string>();
+        foreach (string part in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string candidate = kept.Count == 0 ? part : string.Join(" ", kept) + " " + part;
+            if (Glass.Width(g, candidate, font) > maxWidth) break;
+            kept.Add(part);
+        }
+        return string.Join(" ", kept).TrimEnd(' ', '·').Trim();
     }
 
     /// <summary>Window coordinates map 1:1 to bitmap pixels, so no offset math here.</summary>
@@ -550,7 +574,61 @@ internal sealed class PanelView
         foreach (var prefix in new[] { "AMD Radeon ", "NVIDIA GeForce ", "Intel Arc ", "Intel " })
             if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             { name = name[prefix.Length..]; break; }
-        return name.Length > 18 ? name[..18] : name;
+        // No fixed cut: Fit() in PaintDeviceColumn trims only when the column
+        // is actually too narrow, so "RX 6650 XT" and "RTX 4090 Laptop GPU"
+        // keep their real model instead of a chopped prefix.
+        return name;
+    }
+
+    /// <summary>
+    /// "12th Gen Intel(R) Core(TM) i5-12400F" → "i5-12400F". The registry
+    /// brand string never fits a half-width column; ellipsising it only shows
+    /// the marketing words and hides the model, so keep the model token.
+    /// </summary>
+    private string ShortCpuName()
+    {
+        string name = Snap.CpuName;
+        if (string.IsNullOrEmpty(name)) name = Info.Cpu;
+        if (string.IsNullOrEmpty(name)) return "";
+
+        name = name.Replace("(R)", "").Replace("(TM)", "").Replace("(C)", "");
+        while (name.Contains("  ")) name = name.Replace("  ", " ");
+        name = name.Trim();
+
+        int ryzen = name.IndexOf("Ryzen", StringComparison.OrdinalIgnoreCase);
+        if (ryzen >= 0)
+        {
+            string[] tail = name[ryzen..].Split(' ');
+            return string.Join(" ", tail.Take(3));
+        }
+
+        foreach (string token in name.Split(' '))
+        {
+            string t = token.TrimEnd(',', '.');
+            if (IsCpuModel(t)) return t;
+        }
+
+        // No recognisable model: strip generation / clock / brand words rather
+        // than showing "12th Gen Intel Core(...".
+        int gen = name.IndexOf("Gen ", StringComparison.OrdinalIgnoreCase);
+        if (gen >= 0 && gen < 8) name = name[(gen + 4)..].Trim();
+        int at = name.IndexOf(" @ ", StringComparison.Ordinal);
+        if (at > 0) name = name[..at].Trim();
+        foreach (var prefix in new[] { "Intel Core ", "Intel ", "AMD " })
+            if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            { name = name[prefix.Length..]; break; }
+        return name;
+    }
+
+    private static bool IsCpuModel(string t)
+    {
+        if (t.Length < 4 || t.Length > 14) return false;
+        int digits = 0;
+        foreach (char ch in t) if (char.IsDigit(ch)) digits++;
+        if (digits < 3) return false;
+        char first = char.ToLowerInvariant(t[0]);
+        return (first == 'i' && t.Length > 1 && "3579".Contains(t[1]))
+            || char.IsDigit(first);
     }
 
     private void PaintTooltip(Graphics g, RectangleF hit)
@@ -566,7 +644,7 @@ internal sealed class PanelView
         };
         if (string.IsNullOrEmpty(text)) return;
 
-        var f = Theme.Font(S(10.5f), FontStyle.Bold);
+        var f = Theme.Font(S(11.5f), FontStyle.Bold);
         float tw = Glass.Width(g, text, f);
         float w = tw + S(16), h = S(22);
         float x = Math.Clamp(hit.X + hit.Width / 2 - w / 2, S(10), S(Theme.DesignWidth) - w - S(10));

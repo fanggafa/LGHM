@@ -37,7 +37,9 @@ internal static class Glass
         // keeps the hinting grid; a higher TextContrast thickens the AA stem,
         // which is what stops 11 px CJK glyphs reading as blurred.
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        g.TextContrast = 7;
+        // 7 made the greyscale AA stems overlap on small CJK glyphs - the
+        // "blurred" look. Back to a light gamma so stems stay thin and crisp.
+        g.TextContrast = Theme.IsDark ? 5 : 1;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.CompositingQuality = CompositingQuality.HighQuality;
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
@@ -150,6 +152,11 @@ internal static class Glass
                             StringFormat? fmt = null)
     {
         if (string.IsNullOrEmpty(text)) return;
+        // Half-pixel origins are the main cause of fuzzy text on a per-pixel
+        // alpha bitmap: GDI+ smears one glyph across two pixel rows/columns.
+        // Snap every string to the integer grid before drawing.
+        x = MathF.Round(x);
+        y = MathF.Round(y);
         using var brush = new SolidBrush(color);
         g.DrawString(text, f, brush, x, y, fmt ?? Left);
     }
@@ -220,7 +227,7 @@ internal static class Glass
             g.DrawEllipse(track, rect);
 
         // ticks around the ring
-        using (var tick = new Pen(Theme.WithAlpha(Theme.TextMuted, 70), 1f))
+        using (var tick = new Pen(Theme.WithAlpha(Theme.TextMuted, 105), 1.1f))
         {
             for (int i = 0; i < 36; i++)
             {
@@ -240,9 +247,12 @@ internal static class Glass
             g.DrawArc(arc, rect, -90f, (float)(360 * f));
         }
 
-        var big = Theme.Font(Math.Max(10f, radius * 0.56f), FontStyle.Bold);
+        // The old 0.56*radius font made "1.1%" wider than the inner ring
+        // (34px) and dwarfed the thin tick circle. Scale the number to the
+        // hole so ring and type read as one unit.
+        var big = Theme.Font(Math.Max(9f, radius * 0.42f), FontStyle.Bold);
         float w = Width(g, value, big);
-        Text(g, value, big, Theme.TextPrimary, center.X - w / 2f, center.Y - radius * 0.38f, Left);
+        Text(g, value, big, Theme.TextPrimary, center.X - w / 2f, center.Y - radius * 0.30f, Left);
     }
 
     // ---------------------------------------------------------------- icons

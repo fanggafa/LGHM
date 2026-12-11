@@ -178,7 +178,7 @@ if ($sizeMb -gt $MaxMegabytes) {
 # A single-file publish must not scatter dependencies next to the exe. The other
 # names are this script's own output: current artefacts, the legacy asset alias,
 # and whatever a previous build of a pre-rename checkout left behind.
-$allowed = @("LGHM.exe", "LiquidGlassMon.exe", "SHA256SUMS.txt",
+$allowed = @("LGHM.exe", "SHA256SUMS.txt",
              "LGHM-Setup.exe", "LiquidGlassMon-Setup.exe")
 $extra = Get-ChildItem $Output -File | Where-Object { $_.Name -notin $allowed }
 if ($extra) { throw "publish emitted loose files: $($extra.Name -join ', ')" }
@@ -191,13 +191,9 @@ if ($raw -notmatch 'requireAdministrator') {
 
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
 
-# ---------------------------------------------------------------- legacy alias
-# Every build before 0.7.0 looks for an asset literally named LiquidGlassMon.exe
-# and treats "no such asset" as a broken release. Shipping the same bytes under
-# that name for one cycle is what lets a 0.6.0 install update itself instead of
-# getting stuck forever. Delete this block once 0.6.0 is out of the wild.
-$legacyExe = Join-Path $Output "LiquidGlassMon.exe"
-Copy-Item $exe $legacyExe -Force
+# The pre-0.7.0 asset alias (LiquidGlassMon.exe) is gone: 0.6.0 could already
+# update itself to 0.7.0 / 0.8.0, where the updater learned LGHM.exe. Nobody
+# needs a second 23 MB copy of the same bytes any more.
 
 # ---------------------------------------------------------------- installer
 # Optional second artefact: the same single file, wrapped in an Inno Setup
@@ -240,9 +236,8 @@ if ($Installer) {
 # Hand-written rather than Out-File: that cmdlet always emits CRLF, and the stray
 # \r becomes part of the file name for sha256sum on macOS and Linux.
 # LGHM.exe stays the first line: the in-app updater matches the entry that ends
-# with its own asset name. The legacy alias is listed right after it so a 0.6.0
-# updater finds a hash for the name it knows.
-$sums = "$hash  LGHM.exe`n$hash  LiquidGlassMon.exe`n"
+# with its own asset name.
+$sums = "$hash  LGHM.exe`n"
 if ($setupHash) { $sums += "$setupHash  LGHM-Setup.exe`n" }
 [System.IO.File]::WriteAllText((Join-Path $Output "SHA256SUMS.txt"), $sums, [System.Text.Encoding]::ASCII)
 
