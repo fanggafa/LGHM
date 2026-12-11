@@ -355,8 +355,10 @@ internal sealed class ProcessSheet : SheetView
         float cpuColX = x + w - S(66);
 
         PaintSortHeader(g, "名称", x, y, "name", w - S(200));
-        PaintSortHeader(g, "内存", memColX, y, "mem", S(84));
-        PaintSortHeader(g, "% CPU", cpuColX, y, "cpu", S(56));
+        // Numeric columns are right-aligned, so their headers must be too -
+        // a left-aligned "内存" sat ~80 px away from the values it labelled.
+        PaintSortHeader(g, "内存", memColX, y, "mem", S(84), right: true);
+        PaintSortHeader(g, "% CPU", cpuColX, y, "cpu", S(56), right: true);
         y += S(15);
         y += S(13);
 
@@ -431,19 +433,21 @@ internal sealed class ProcessSheet : SheetView
         return (int)(y + pad - body.Y);
     }
 
-    private void PaintSortHeader(Graphics g, string text, float x, float y, string key, float width)
+    private void PaintSortHeader(Graphics g, string text, float x, float y, string key, float width,
+                                 bool right = false)
     {
         bool active = SortBy == key;
         var rect = new RectangleF(x, y - S(3), width, S(16));
         Hits["sort:" + key] = rect;
 
         var f = Theme.Font(S(10.5f), FontStyle.Bold);
-        Glass.Text(g, text, f, active ? Theme.AccentCyan : Theme.TextMuted, x, y);
+        float tw = Glass.Width(g, text, f);
+        float tx = right ? x + width - tw : x;
+        Glass.Text(g, text, f, active ? Theme.AccentCyan : Theme.TextMuted, tx, y);
         if (active)
         {
-            float tw = Glass.Width(g, text, f);
             using var pen = new Pen(Theme.AccentCyan, 1);
-            g.DrawLine(pen, x, y + S(13), x + tw, y + S(13));
+            g.DrawLine(pen, tx, y + S(13), tx + tw, y + S(13));
         }
     }
 }
