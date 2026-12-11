@@ -255,7 +255,7 @@ internal sealed class PanelView
     // ---------------------------------------------------------------- gauges
 
     private void PaintGauge(Graphics g, float cx, float cy, double? load, Color accent,
-                            string caption, double? temp)
+                            string caption)
     {
         var cap = Theme.Font(S(10.5f), FontStyle.Bold);
         float cw = Glass.Width(g, caption, cap);
@@ -264,11 +264,8 @@ internal sealed class PanelView
         double frac = (load ?? 0) / 100.0;
         Glass.Donut(g, new PointF(cx, cy), S(22), S(5), frac, accent,
             load is null ? "--" : $"{load.Value:0.#}%");
-
-        string text = temp is double t ? $"{t:0}°C" : "--";
-        var f = Theme.Font(S(11), FontStyle.Bold);
-        float tw = Glass.Width(g, text, f);
-        Glass.Text(g, text, f, Theme.TempColor(temp), cx - tw / 2f, cy + S(30));
+        // No temperature caption here: each device column below already has a
+        // 温度 row, so a second reading under the dial was pure duplication.
     }
 
     // ------------------------------------------------------- performance card
@@ -279,13 +276,13 @@ internal sealed class PanelView
         // large empty gap between them and duplicated the rounded rim.
         float half = w / 2f;
         float cy = y + S(54);
-        PaintGauge(g, x + half / 2f, cy, Snap.CpuLoad, Theme.AccentCyan, "CPU 占用", Snap.CpuTemp);
-        PaintGauge(g, x + half + half / 2f, cy, Snap.GpuLoad, Theme.AccentOrange, "GPU 占用", Snap.GpuTemp);
+        PaintGauge(g, x + half / 2f, cy, Snap.CpuLoad, Theme.AccentCyan, "CPU 占用");
+        PaintGauge(g, x + half + half / 2f, cy, Snap.GpuLoad, Theme.AccentOrange, "GPU 占用");
         using (var sep = new Pen(Theme.SubtleEdge, 1))
-            g.DrawLine(sep, x + half, y + S(10), x + half, y + S(92));
-        // The temperature captions bottom out at y+98; the section title starts
-        // at y+108. Without that gap the two text baselines used to collide.
-        y += S(108);
+            g.DrawLine(sep, x + half, y + S(10), x + half, y + S(84));
+        // Dial bottom is y+81; the device titles start at y+92. No duplicated
+        // temperature line in between any more.
+        y += S(92);
 
         string clock = Snap.CpuClockMhz is double mhz ? $"{mhz / 1000.0:0.00} GHz" : "--";
         string power = Snap.CpuPower is double p ? $"{p:0.0} W" : "--";

@@ -2,13 +2,15 @@
 
 > **亮色字更清楚，处理器在左、显卡在右。** 全称仍是 **Liquid Glass Hardware Monitoring**。
 
-![panel](https://raw.githubusercontent.com/fanggafa/LGHM/main/docs/panel.png?v=10)
+![panel](https://raw.githubusercontent.com/fanggafa/LGHM/main/docs/panel.png?v=11)
 
 ## 这版修了什么
 
 - 亮色主题的小标签、次要信息之前太淡，现在把深墨色阶整体加深，正文 / 标题 / 标签都清晰
 - 性能卡从混合字段的 2×2 网格改成**左处理器、右显卡两栏**，每栏四项读数竖排，栏间有分隔线；
   卡片矮了约 86 px，不再是一大坨
+- 删掉圆盘下面那行 `--` / `42°C`：它和两栏里的「温度」行是同一份数据，纯重复；
+  圆盘区收紧，卡片又矮 16 px
 - 处理器名不再显示被截断的 `12th Gen Intel(R) Core(…`，改成**重点型号** `i5-12600KF`；
   AMD 显示 `Ryzen 7 5800X`；显卡名也不再按 18 字符硬切
 - 亮色字发虚不是颜色问题：文字落在半像素上被灰度抗锯齿抹开、`TextContrast` 过高让
